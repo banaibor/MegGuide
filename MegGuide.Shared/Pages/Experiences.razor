@@ -1,0 +1,453 @@
+﻿@page "/experiences"
+@using MegGuide.Shared.Models
+@using MegGuide.Shared.Services
+@inject IJSRuntime JSRuntime
+
+<PageTitle>Experiences - MegGuide</PageTitle>
+
+<div class="experiences-container">
+    <!-- Header Section -->
+    <div class="experiences-header">
+        <h2><i class="bi bi-star-fill"></i> Curated Experiences</h2>
+        <p class="lead">Discover authentic adventures and cultural journeys crafted by local experts</p>
+    </div>
+
+    <!-- Categories Filter -->
+    <div class="categories-section">
+        <div class="category-pills">
+            @foreach (var category in categories)
+            {
+                <button class="category-pill @(selectedCategory == category ? "active" : "")"
+                        @onclick="() => SelectCategory(category)">
+                    <i class="bi @GetCategoryIcon(category)"></i>
+                    @category
+                </button>
+            }
+        </div>
+    </div>
+
+    <!-- Search and Filters -->
+    <div class="search-filters">
+        <div class="row">
+            <div class="col-md-8 mb-3">
+                <div class="search-box">
+                    <i class="bi bi-search"></i>
+                    <input type="text" class="form-control" placeholder="Search experiences..."
+                           @bind="searchTerm" @oninput="OnSearchChanged" />
+                </div>
+            </div>
+            <div class="col-md-4 mb-3">
+                <select class="form-select" @bind="sortBy" @bind:after="OnSortChanged">
+                    <option value="rating">Sort by Rating</option>
+                    <option value="price">Sort by Price</option>
+                    <option value="duration">Sort by Duration</option>
+                    <option value="popularity">Sort by Popularity</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="filter-row">
+            <div class="row">
+                <div class="col-md-3">
+                    <select class="form-select form-select-sm" @bind="difficultyFilter" @bind:after="OnFilterChanged">
+                        <option value="">All Difficulties</option>
+                        <option value="Easy">Easy</option>
+                        <option value="Moderate">Moderate</option>
+                        <option value="Challenging">Challenging</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <select class="form-select form-select-sm" @bind="durationFilter" @bind:after="OnFilterChanged">
+                        <option value="">Any Duration</option>
+                        <option value="short">Under 4 hours</option>
+                        <option value="medium">4-8 hours</option>
+                        <option value="long">Full day+</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <input type="number" class="form-control form-control-sm" placeholder="Max Price" 
+                           @bind="maxPrice" @bind:after="OnFilterChanged" />
+                </div>
+                <div class="col-md-3">
+                    <span class="results-count">@filteredExperiences.Count experiences found</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Experiences Grid -->
+    @if (isLoading)
+    {
+        <div class="loading-section">
+            <div class="spinner-border text-primary"></div>
+            <p>Loading amazing experiences...</p>
+        </div>
+    }
+    else
+    {
+        <div class="experiences-grid">
+            @foreach (var experience in filteredExperiences)
+            {
+                <div class="experience-card">
+                    <div class="experience-image">
+                        <img src="@(experience.Images.FirstOrDefault() ?? "default-experience.jpg")" 
+                             alt="@experience.Title" />
+                        <div class="image-overlay">
+                            <span class="category-badge">@experience.Category</span>
+                            <span class="difficulty-badge difficulty-@experience.DifficultyLevel.ToLower()">
+                                @experience.DifficultyLevel
+                            </span>
+                        </div>
+                        <div class="rating-overlay">
+                            <i class="bi bi-star-fill"></i> @experience.Rating
+                        </div>
+                    </div>
+
+                    <div class="experience-content">
+                        <h4 class="experience-title">@experience.Title</h4>
+                        <p class="experience-description">@experience.Description</p>
+
+                        <div class="experience-details">
+                            <div class="detail-item">
+                                <i class="bi bi-clock"></i>
+                                <span>@experience.Duration.Hours hours</span>
+                            </div>
+                            <div class="detail-item">
+                                <i class="bi bi-people"></i>
+                                <span>Max @experience.MaxGroupSize people</span>
+                            </div>
+                            <div class="detail-item">
+                                <i class="bi bi-calendar"></i>
+                                <span>@experience.BestSeason</span>
+                            </div>
+                        </div>
+
+                        @if (experience.Guide != null)
+                        {
+                            <div class="guide-info">
+                                <img src="@experience.Guide.ProfileImage" alt="@experience.Guide.Name" class="guide-avatar" />
+                                <div class="guide-details">
+                                    <strong>@experience.Guide.Name</strong>
+                                    <span>@experience.Guide.Region</span>
+                                </div>
+                            </div>
+                        }
+
+                        <div class="experience-includes">
+                            <h6>Includes:</h6>
+                            <div class="includes-list">
+                                @foreach (var include in experience.Includes.Take(3))
+                                {
+                                    <span class="include-item">
+                                        <i class="bi bi-check-circle-fill"></i> @include
+                                    </span>
+                                }
+                                @if (experience.Includes.Count > 3)
+                                {
+                                    <span class="more-includes">+@(experience.Includes.Count - 3) more</span>
+                                }
+                            </div>
+                        </div>
+
+                        <div class="experience-footer">
+                            <div class="price-section">
+                                <span class="price">₹@experience.Price</span>
+                                <span class="price-note">per person</span>
+                            </div>
+                            <div class="action-buttons">
+                                <button class="btn btn-outline-primary btn-sm" @onclick="() => ViewExperience(experience.Id)">
+                                    <i class="bi bi-eye"></i> Details
+                                </button>
+                                <button class="btn btn-primary btn-sm" @onclick="() => BookExperience(experience.Id)">
+                                    <i class="bi bi-calendar-plus"></i> Book Now
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+
+    @if (!isLoading && !filteredExperiences.Any())
+    {
+        <div class="no-results">
+            <i class="bi bi-search"></i>
+            <h4>No experiences found</h4>
+            <p>Try adjusting your search criteria or filters</p>
+            <button class="btn btn-primary" @onclick="ClearFilters">Clear Filters</button>
+        </div>
+    }
+</div>
+
+<!-- Experience Details Modal -->
+@if (selectedExperience != null)
+{
+    <div class="modal fade show d-block" style="background: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-xl">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">@selectedExperience.Title</h5>
+                    <button type="button" class="btn-close" @onclick="CloseModal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            @if (selectedExperience.Images.Any())
+                            {
+                                <div class="experience-gallery">
+                                    <img src="@selectedExperience.Images.First()" alt="@selectedExperience.Title" 
+                                         class="main-image img-fluid rounded mb-3" />
+                                    <div class="thumbnail-row">
+                                        @foreach (var image in selectedExperience.Images.Skip(1).Take(3))
+                                        {
+                                            <img src="@image" alt="Gallery" class="thumbnail" />
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                        <div class="col-md-6">
+                            <div class="experience-meta mb-3">
+                                <span class="badge bg-primary me-2">@selectedExperience.Category</span>
+                                <span class="badge bg-secondary">@selectedExperience.DifficultyLevel</span>
+                            </div>
+
+                            <h6>Description</h6>
+                            <p>@selectedExperience.Description</p>
+
+                            <div class="row mb-3">
+                                <div class="col-6">
+                                    <strong>Duration:</strong> @selectedExperience.Duration.Hours hours
+                                </div>
+                                <div class="col-6">
+                                    <strong>Max Group:</strong> @selectedExperience.MaxGroupSize people
+                                </div>
+                                <div class="col-6">
+                                    <strong>Best Season:</strong> @selectedExperience.BestSeason
+                                </div>
+                                <div class="col-6">
+                                    <strong>Rating:</strong> 
+                                    <span class="text-warning">
+                                        @for (int i = 1; i <= 5; i++)
+                                        {
+                                            <i class="bi @(i <= selectedExperience.Rating ? "bi-star-fill" : "bi-star")"></i>
+                                        }
+                                    </span>
+                                    (@selectedExperience.ReviewCount)
+                                </div>
+                            </div>
+
+                            <h6>What's Included</h6>
+                            <ul class="includes-list-detailed">
+                                @foreach (var include in selectedExperience.Includes)
+                                {
+                                    <li><i class="bi bi-check-circle-fill text-success"></i> @include</li>
+                                }
+                            </ul>
+
+                            <h6>Requirements</h6>
+                            <ul class="requirements-list">
+                                @foreach (var requirement in selectedExperience.Requirements)
+                                {
+                                    <li><i class="bi bi-exclamation-circle text-warning"></i> @requirement</li>
+                                }
+                            </ul>
+
+                            @if (selectedExperience.Guide != null)
+                            {
+                                <h6>Your Guide</h6>
+                                <div class="guide-card-mini">
+                                    <img src="@selectedExperience.Guide.ProfileImage" alt="@selectedExperience.Guide.Name" />
+                                    <div>
+                                        <strong>@selectedExperience.Guide.Name</strong>
+                                        <div class="text-muted">@selectedExperience.Guide.Region</div>
+                                        <div class="specialties">
+                                            @string.Join(", ", selectedExperience.Guide.Specialties.Take(2))
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <div class="price-section-modal">
+                        <span class="price-large">₹@selectedExperience.Price</span>
+                        <span class="price-note">per person</span>
+                    </div>
+                    <button type="button" class="btn btn-secondary" @onclick="CloseModal">Close</button>
+                    <button type="button" class="btn btn-primary" @onclick="() => BookExperience(selectedExperience.Id)">
+                        <i class="bi bi-calendar-plus"></i> Book This Experience
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<Experience> allExperiences = new();
+    private List<Experience> filteredExperiences = new();
+    private Experience? selectedExperience;
+    private bool isLoading = true;
+
+    private string searchTerm = "";
+    private string selectedCategory = "All";
+    private string sortBy = "rating";
+    private string difficultyFilter = "";
+    private string durationFilter = "";
+    private decimal? maxPrice;
+
+    private List<string> categories = new() 
+    { 
+        "All", "Adventure", "Cultural", "Spiritual", "Culinary", "Wildlife", "Photography" 
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadExperiences();
+    }
+
+    private async Task LoadExperiences()
+    {
+        isLoading = true;
+        StateHasChanged();
+
+        var dataService = new DataService();
+        allExperiences = await dataService.GetExperiencesAsync();
+        
+        // Add guide information
+        var guides = await dataService.GetGuidesAsync();
+        foreach (var experience in allExperiences)
+        {
+            experience.Guide = guides.FirstOrDefault(g => g.Id == experience.GuideId);
+        }
+
+        filteredExperiences = allExperiences.ToList();
+        isLoading = false;
+        StateHasChanged();
+    }
+
+    private string GetCategoryIcon(string category)
+    {
+        return category switch
+        {
+            "All" => "bi-grid-fill",
+            "Adventure" => "bi-mountain",
+            "Cultural" => "bi-people-fill",
+            "Spiritual" => "bi-peace",
+            "Culinary" => "bi-cup-hot-fill",
+            "Wildlife" => "bi-tree-fill",
+            "Photography" => "bi-camera-fill",
+            _ => "bi-star"
+        };
+    }
+
+    private async Task SelectCategory(string category)
+    {
+        selectedCategory = category;
+        await FilterExperiences();
+    }
+
+    private async Task OnSearchChanged(ChangeEventArgs e)
+    {
+        searchTerm = e.Value?.ToString() ?? "";
+        await FilterExperiences();
+    }
+
+    private async Task OnSortChanged()
+    {
+        await FilterExperiences();
+    }
+
+    private async Task OnFilterChanged()
+    {
+        await FilterExperiences();
+    }
+
+    private async Task FilterExperiences()
+    {
+        await Task.Delay(100);
+
+        filteredExperiences = allExperiences.Where(exp =>
+        {
+            // Category filter
+            if (selectedCategory != "All" && exp.Category != selectedCategory)
+                return false;
+
+            // Search term filter
+            if (!string.IsNullOrEmpty(searchTerm))
+            {
+                var searchLower = searchTerm.ToLower();
+                if (!exp.Title.ToLower().Contains(searchLower) &&
+                    !exp.Description.ToLower().Contains(searchLower))
+                    return false;
+            }
+
+            // Difficulty filter
+            if (!string.IsNullOrEmpty(difficultyFilter) && exp.DifficultyLevel != difficultyFilter)
+                return false;
+
+            // Duration filter
+            if (!string.IsNullOrEmpty(durationFilter))
+            {
+                var hours = exp.Duration.TotalHours;
+                var matches = durationFilter switch
+                {
+                    "short" => hours < 4,
+                    "medium" => hours >= 4 && hours <= 8,
+                    "long" => hours > 8,
+                    _ => true
+                };
+                if (!matches) return false;
+            }
+
+            // Price filter
+            if (maxPrice.HasValue && exp.Price > maxPrice.Value)
+                return false;
+
+            return true;
+        }).ToList();
+
+        // Sort experiences
+        filteredExperiences = sortBy switch
+        {
+            "rating" => filteredExperiences.OrderByDescending(e => e.Rating).ToList(),
+            "price" => filteredExperiences.OrderBy(e => e.Price).ToList(),
+            "duration" => filteredExperiences.OrderBy(e => e.Duration).ToList(),
+            "popularity" => filteredExperiences.OrderByDescending(e => e.ReviewCount).ToList(),
+            _ => filteredExperiences
+        };
+
+        StateHasChanged();
+    }
+
+    private void ClearFilters()
+    {
+        searchTerm = "";
+        selectedCategory = "All";
+        difficultyFilter = "";
+        durationFilter = "";
+        maxPrice = null;
+        filteredExperiences = allExperiences.ToList();
+        StateHasChanged();
+    }
+
+    private void ViewExperience(int experienceId)
+    {
+        selectedExperience = allExperiences.FirstOrDefault(e => e.Id == experienceId);
+        StateHasChanged();
+    }
+
+    private void CloseModal()
+    {
+        selectedExperience = null;
+        StateHasChanged();
+    }
+
+    private async Task BookExperience(int experienceId)
+    {
+        await JSRuntime.InvokeVoidAsync("alert", $"Redirecting to booking form for experience {experienceId}");
+    }
+}

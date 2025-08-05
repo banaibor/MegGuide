@@ -1,0 +1,430 @@
+﻿@page "/subscription"
+@using MegGuide.Shared.Models
+@using MegGuide.Shared.Services
+@inject IDataService DataService
+@inject IJSRuntime JSRuntime
+
+<PageTitle>Subscription Plans - MegGuide</PageTitle>
+
+<div class="subscription-container">
+    <!-- Header Section -->
+    <div class="subscription-header">
+        <h2><i class="bi bi-gem"></i> Choose Your Adventure Plan</h2>
+        <p class="lead">Unlock the full potential of Meghalaya with our curated travel experiences</p>
+    </div>
+
+    <!-- Current Subscription Status -->
+    @if (userProfile != null)
+    {
+        <div class="current-plan-card">
+            <div class="plan-status">
+                <div class="plan-info">
+                    <h5>Your Current Plan</h5>
+                    <div class="current-tier @userProfile.SubscriptionTier.ToLower()">
+                        <i class="bi @GetTierIcon(userProfile.SubscriptionTier)"></i>
+                        <strong>@userProfile.SubscriptionTier Plan</strong>
+                    </div>
+                    @if (userProfile.SubscriptionTier != "Free")
+                    {
+                        <p class="expiry-date">
+                            @if (userProfile.SubscriptionExpiry > DateTime.Now)
+                            {
+                                <i class="bi bi-calendar-check"></i>
+                                <span>Active until @userProfile.SubscriptionExpiry.ToString("MMMM d, yyyy")</span>
+                            }
+                            else
+                            {
+                                <i class="bi bi-exclamation-triangle text-warning"></i>
+                                <span class="text-warning">Expired on @userProfile.SubscriptionExpiry.ToString("MMMM d, yyyy")</span>
+                            }
+                        </p>
+                    }
+                </div>
+                @if (userProfile.SubscriptionTier != "Pro")
+                {
+                    <button class="btn btn-primary" @onclick="() => selectedPlan = GetRecommendedPlan()">
+                        <i class="bi bi-arrow-up-circle"></i> Upgrade Now
+                    </button>
+                }
+            </div>
+        </div>
+    }
+
+    <!-- Billing Toggle -->
+    <div class="billing-toggle">
+        <span class="toggle-label @(!isYearlyBilling ? "active" : "")">Monthly</span>
+        <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" @bind="isYearlyBilling" @bind:after="OnBillingToggle" />
+        </div>
+        <span class="toggle-label @(isYearlyBilling ? "active" : "")">
+            Yearly <span class="badge bg-success">Save 17%</span>
+        </span>
+    </div>
+
+    <!-- Subscription Plans -->
+    <div class="plans-grid">
+        @foreach (var plan in subscriptionPlans)
+        {
+            <div class="plan-card @(plan.IsPopular ? "popular" : "") @(userProfile?.SubscriptionTier == plan.Tier ? "current" : "")">
+                @if (plan.IsPopular)
+                {
+                    <div class="popular-badge">
+                        <i class="bi bi-star-fill"></i> Most Popular
+                    </div>
+                }
+                @if (userProfile?.SubscriptionTier == plan.Tier)
+                {
+                    <div class="current-badge">
+                        <i class="bi bi-check-circle-fill"></i> Current Plan
+                    </div>
+                }
+
+                <div class="plan-header">
+                    <div class="plan-icon">
+                        <i class="bi @GetTierIcon(plan.Tier)"></i>
+                    </div>
+                    <h3>@plan.Name</h3>
+                    <p class="plan-description">@plan.Description</p>
+                </div>
+
+                <div class="plan-price">
+                    <div class="price-display">
+                        <span class="currency">₹</span>
+                        <span class="amount">@(isYearlyBilling ? plan.YearlyPrice : plan.MonthlyPrice)</span>
+                        <span class="period">/@(isYearlyBilling ? "year" : "month")</span>
+                    </div>
+                    @if (isYearlyBilling && plan.MonthlyPrice > 0)
+                    {
+                        <div class="price-note">
+                            <small>₹@(Math.Round(plan.YearlyPrice / 12, 0))/month when billed yearly</small>
+                        </div>
+                    }
+                </div>
+
+                <div class="plan-features">
+                    @foreach (var feature in plan.Features)
+                    {
+                        <div class="feature-item">
+                            <i class="bi bi-check-circle-fill"></i>
+                            <span>@feature</span>
+                        </div>
+                    }
+                </div>
+
+                <div class="plan-action">
+                    @if (userProfile?.SubscriptionTier == plan.Tier)
+                    {
+                        <button class="btn btn-outline-secondary w-100" disabled>
+                            <i class="bi bi-check"></i> Current Plan
+                        </button>
+                    }
+                    else if (plan.Tier == "Free")
+                    {
+                        <button class="btn btn-outline-primary w-100" @onclick="() => DowngradeToPlan(plan)">
+                            <i class="bi bi-arrow-down-circle"></i> Downgrade
+                        </button>
+                    }
+                    else
+                    {
+                        <button class="btn @(plan.IsPopular ? "btn-primary" : "btn-outline-primary") w-100"
+                                @onclick="() => SelectPlan(plan)">
+                            <i class="bi @(GetUpgradeIcon(plan.Tier))"></i> 
+                            @(IsUpgrade(plan.Tier) ? "Upgrade" : "Choose Plan")
+                        </button>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+
+    <!-- Feature Comparison -->
+    <div class="feature-comparison">
+        <h4><i class="bi bi-table"></i> Detailed Feature Comparison</h4>
+        <div class="comparison-table">
+            <div class="table-responsive">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Features</th>
+                            <th>Explorer (Free)</th>
+                            <th>Adventurer (Plus)</th>
+                            <th>Local Expert (Pro)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Basic guide search</td>
+                            <td><i class="bi bi-check-circle-fill text-success"></i></td>
+                            <td><i class="bi bi-check-circle-fill text-success"></i></td>
+                            <td><i class="bi bi-check-circle-fill text-success"></i></td>
+                        </tr>
+                        <tr>
+                            <td>Map location access</td>
+                            <td><i class="bi bi-check-circle-fill text-success"></i></td>
+                            <td><i class="bi bi-check-circle-fill text-success"></i></td>
+                            <td><i class="bi bi-check-circle-fill text-success"></i></td>
+                        </tr>
+                        <tr>
+                            <td>Smart travel alerts</td>
+                            <td><i class="bi bi-x-circle text-muted"></i></td>
+                            <td><i class="bi bi-check-circle-fill text-success"></i></td>
+                            <td><i class="bi bi-check-circle-fill text-success"></i></td>
+                        </tr>
+                        <tr>
+                            <td>Curated route suggestions</td>
+                            <td><i class="bi bi-x-circle text-muted"></i></td>
+                            <td><i class="bi bi-check-circle-fill text-success"></i></td>
+                            <td><i class="bi bi-check-circle-fill text-success"></i></td>
+                        </tr>
+                        <tr>
+                            <td>Real-time event notifications</td>
+                            <td><i class="bi bi-x-circle text-muted"></i></td>
+                            <td><i class="bi bi-check-circle-fill text-success"></i></td>
+                            <td><i class="bi bi-check-circle-fill text-success"></i></td>
+                        </tr>
+                        <tr>
+                            <td>AI-generated itineraries</td>
+                            <td><i class="bi bi-x-circle text-muted"></i></td>
+                            <td><i class="bi bi-x-circle text-muted"></i></td>
+                            <td><i class="bi bi-check-circle-fill text-success"></i></td>
+                        </tr>
+                        <tr>
+                            <td>Exclusive village events</td>
+                            <td><i class="bi bi-x-circle text-muted"></i></td>
+                            <td><i class="bi bi-x-circle text-muted"></i></td>
+                            <td><i class="bi bi-check-circle-fill text-success"></i></td>
+                        </tr>
+                        <tr>
+                            <td>Personal travel assistant</td>
+                            <td><i class="bi bi-x-circle text-muted"></i></td>
+                            <td><i class="bi bi-x-circle text-muted"></i></td>
+                            <td><i class="bi bi-check-circle-fill text-success"></i></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- FAQ Section -->
+    <div class="faq-section">
+        <h4><i class="bi bi-question-circle"></i> Frequently Asked Questions</h4>
+        <div class="faq-list">
+            <div class="faq-item">
+                <h6>Can I change or cancel my subscription anytime?</h6>
+                <p>Yes, you can upgrade, downgrade, or cancel your subscription at any time. Changes take effect at the next billing cycle.</p>
+            </div>
+            <div class="faq-item">
+                <h6>What payment methods do you accept?</h6>
+                <p>We accept all major credit cards, debit cards, UPI, and digital wallets including Paytm, PhonePe, and Google Pay.</p>
+            </div>
+            <div class="faq-item">
+                <h6>Is there a free trial available?</h6>
+                <p>New users get 7 days free access to Plus features. No credit card required to start.</p>
+            </div>
+            <div class="faq-item">
+                <h6>What happens to my data if I cancel?</h6>
+                <p>Your account remains active until the end of your billing period. You can reactivate anytime with all your data intact.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Plan Selection Modal -->
+@if (selectedPlan != null)
+{
+    <div class="modal fade show d-block" style="background: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">
+                        <i class="bi @GetTierIcon(selectedPlan.Tier)"></i>
+                        Upgrade to @selectedPlan.Name
+                    </h5>
+                    <button type="button" class="btn-close" @onclick="CancelPlanSelection"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="upgrade-summary">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="plan-summary">
+                                    <h6>Plan Details</h6>
+                                    <div class="summary-item">
+                                        <strong>Plan:</strong> @selectedPlan.Name
+                                    </div>
+                                    <div class="summary-item">
+                                        <strong>Billing:</strong> @(isYearlyBilling ? "Yearly" : "Monthly")
+                                    </div>
+                                    <div class="summary-item">
+                                        <strong>Price:</strong> ₹@(isYearlyBilling ? selectedPlan.YearlyPrice : selectedPlan.MonthlyPrice)
+                                    </div>
+                                    @if (isYearlyBilling)
+                                    {
+                                        <div class="summary-item savings">
+                                            <strong>You Save:</strong> ₹@((selectedPlan.MonthlyPrice * 12) - selectedPlan.YearlyPrice) per year
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="upgrade-benefits">
+                                    <h6>You'll Get Access To:</h6>
+                                    <ul>
+                                        @foreach (var feature in selectedPlan.Features)
+                                        {
+                                            <li><i class="bi bi-check-circle text-success"></i> @feature</li>
+                                        }
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="payment-section">
+                        <h6>Payment Information</h6>
+                        <div class="payment-methods">
+                            <div class="method-grid">
+                                <div class="payment-method active">
+                                    <i class="bi bi-credit-card"></i>
+                                    <span>Credit/Debit Card</span>
+                                </div>
+                                <div class="payment-method">
+                                    <i class="bi bi-phone"></i>
+                                    <span>UPI</span>
+                                </div>
+                                <div class="payment-method">
+                                    <i class="bi bi-wallet2"></i>
+                                    <span>Digital Wallet</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="security-note">
+                        <i class="bi bi-shield-check"></i>
+                        <small>Your payment information is secured with 256-bit SSL encryption. We never store your card details.</small>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <div class="total-amount">
+                        <span>Total: ₹@(isYearlyBilling ? selectedPlan.YearlyPrice : selectedPlan.MonthlyPrice)</span>
+                    </div>
+                    <button type="button" class="btn btn-secondary" @onclick="CancelPlanSelection">Cancel</button>
+                    <button type="button" class="btn btn-success" @onclick="ConfirmUpgrade">
+                        <i class="bi bi-credit-card"></i> Complete Upgrade
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<Models.Subscription> subscriptionPlans = new();
+    private UserProfile? userProfile;
+    private Models.Subscription? selectedPlan;
+    private bool isYearlyBilling = false;
+    private bool isLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadSubscriptionData();
+    }
+
+    private async Task LoadSubscriptionData()
+    {
+        isLoading = true;
+        StateHasChanged();
+
+        subscriptionPlans = await DataService.GetSubscriptionPlansAsync();
+        userProfile = await DataService.GetUserProfileAsync(1); // Simulate user ID
+
+        isLoading = false;
+        StateHasChanged();
+    }
+
+    private string GetTierIcon(string tier)
+    {
+        return tier switch
+        {
+            "Free" => "bi-person",
+            "Plus" => "bi-star",
+            "Pro" => "bi-gem",
+            _ => "bi-person"
+        };
+    }
+
+    private string GetUpgradeIcon(string tier)
+    {
+        return IsUpgrade(tier) ? "bi-arrow-up-circle" : "bi-check-circle";
+    }
+
+    private bool IsUpgrade(string tier)
+    {
+        if (userProfile == null) return true;
+
+        var currentTier = userProfile.SubscriptionTier;
+        var tierOrder = new Dictionary<string, int> { {"Free", 0}, {"Plus", 1}, {"Pro", 2} };
+        
+        return tierOrder.GetValueOrDefault(tier, 0) > tierOrder.GetValueOrDefault(currentTier, 0);
+    }
+
+    private Models.Subscription GetRecommendedPlan()
+    {
+        return subscriptionPlans.FirstOrDefault(p => p.IsPopular) ?? subscriptionPlans.First();
+    }
+
+    private async Task OnBillingToggle()
+    {
+        await Task.Delay(100); // Small delay for smooth animation
+        StateHasChanged();
+    }
+
+    private void SelectPlan(Models.Subscription plan)
+    {
+        selectedPlan = plan;
+        StateHasChanged();
+    }
+
+    private async Task DowngradeToPlan(Models.Subscription plan)
+    {
+        var confirmed = await JSRuntime.InvokeAsync<bool>("confirm", 
+            $"Are you sure you want to downgrade to {plan.Name}? You'll lose access to premium features.");
+        
+        if (confirmed)
+        {
+            await JSRuntime.InvokeVoidAsync("alert", $"Downgraded to {plan.Name} plan successfully!");
+            if (userProfile != null)
+            {
+                userProfile.SubscriptionTier = plan.Tier;
+                StateHasChanged();
+            }
+        }
+    }
+
+    private void CancelPlanSelection()
+    {
+        selectedPlan = null;
+        StateHasChanged();
+    }
+
+    private async Task ConfirmUpgrade()
+    {
+        if (selectedPlan != null)
+        {
+            await JSRuntime.InvokeVoidAsync("alert", 
+                $"Upgrade to {selectedPlan.Name} completed successfully! Welcome to your new plan.");
+            
+            // Update user profile
+            if (userProfile != null)
+            {
+                userProfile.SubscriptionTier = selectedPlan.Tier;
+                userProfile.SubscriptionExpiry = isYearlyBilling ? 
+                    DateTime.Now.AddYears(1) : DateTime.Now.AddMonths(1);
+            }
+
+            selectedPlan = null;
+            StateHasChanged();
+        }
+    }
+}

@@ -1,0 +1,475 @@
+﻿@page "/bookings"
+@using MegGuide.Shared.Models
+@using MegGuide.Shared.Services
+@inject IDataService DataService
+@inject IJSRuntime JSRuntime
+
+<PageTitle>My Bookings - MegGuide</PageTitle>
+
+<div class="bookings-container">
+    <!-- Header Section -->
+    <div class="bookings-header">
+        <h2><i class="bi bi-calendar-check-fill"></i> My Bookings</h2>
+        <p class="lead">Manage your upcoming adventures and view booking history</p>
+    </div>
+
+    <!-- Status Filters -->
+    <div class="status-filters">
+        <button class="status-pill @(selectedStatus == "All" ? "active" : "")" @onclick='@(() => FilterByStatus("All"))'>
+            All Bookings
+        </button>
+        <button class="status-pill @(selectedStatus == "Confirmed" ? "active" : "")" @onclick='@(() => FilterByStatus("Confirmed"))'>
+            Confirmed
+        </button>
+        <button class="status-pill @(selectedStatus == "Pending" ? "active" : "")" @onclick='@(() => FilterByStatus("Pending"))'>
+            Pending
+        </button>
+        <button class="status-pill @(selectedStatus == "Completed" ? "active" : "")" @onclick='@(() => FilterByStatus("Completed"))'>
+            Completed
+        </button>
+        <button class="status-pill @(selectedStatus == "Cancelled" ? "active" : "")" @onclick='@(() => FilterByStatus("Cancelled"))'>
+            Cancelled
+        </button>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="quick-actions">
+        <div class="row">
+            <div class="col-md-8">
+                <div class="search-box">
+                    <i class="bi bi-search"></i>
+                    <input type="text" class="form-control" placeholder="Search bookings..." 
+                           @bind="searchTerm" @oninput="OnSearchChanged" />
+                </div>
+            </div>
+            <div class="col-md-4">
+                <button class="btn btn-primary w-100" @onclick="CreateNewBooking">
+                    <i class="bi bi-plus-circle"></i> New Booking
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bookings List -->
+    @if (isLoading)
+    {
+        <div class="loading-section">
+            <div class="spinner-border text-primary"></div>
+            <p>Loading your bookings...</p>
+        </div>
+    }
+    else if (filteredBookings.Any())
+    {
+        <div class="bookings-list">
+            @foreach (var booking in filteredBookings)
+            {
+                <div class="booking-card @GetBookingCardClass(booking.Status)">
+                    <div class="booking-header">
+                        <div class="booking-info">
+                            <h5 class="booking-title">
+                                @if (booking.Experience != null)
+                                {
+                                    @booking.Experience.Title
+                                }
+                                else
+                                {
+                                    @($"Guide Service - {booking.Guide?.Name}")
+                                }
+                            </h5>
+                            <div class="booking-id">Booking #@booking.Id</div>
+                        </div>
+                        <div class="booking-status">
+                            <span class="status-badge status-@booking.Status.ToLower()">
+                                @booking.Status
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="booking-details">
+                        <div class="row">
+                            <div class="col-md-8">
+                                <!-- Guide Information -->
+                                @if (booking.Guide != null)
+                                {
+                                    <div class="guide-section">
+                                        <div class="guide-card-mini">
+                                            <img src="@booking.Guide.ProfileImage" alt="@booking.Guide.Name" class="guide-avatar" />
+                                            <div class="guide-info">
+                                                <strong>@booking.Guide.Name</strong>
+                                                <div class="guide-meta">
+                                                    <span><i class="bi bi-geo-alt"></i> @booking.Guide.Region</span>
+                                                    <span><i class="bi bi-star-fill"></i> @booking.Guide.Rating</span>
+                                                </div>
+                                                <div class="guide-contact">
+                                                    <i class="bi bi-phone"></i> @booking.Guide.ContactPhone
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
+
+                                <!-- Booking Details -->
+                                <div class="booking-meta">
+                                    <div class="meta-item">
+                                        <i class="bi bi-calendar-event"></i>
+                                        <div>
+                                            <strong>Travel Date</strong>
+                                            <span>@booking.TravelDate.ToString("dddd, MMMM d, yyyy")</span>
+                                        </div>
+                                    </div>
+                                    <div class="meta-item">
+                                        <i class="bi bi-clock"></i>
+                                        <div>
+                                            <strong>Duration</strong>
+                                            <span>@booking.Duration.Hours hours</span>
+                                        </div>
+                                    </div>
+                                    <div class="meta-item">
+                                        <i class="bi bi-people"></i>
+                                        <div>
+                                            <strong>Group Size</strong>
+                                            <span>@booking.GroupSize people</span>
+                                        </div>
+                                    </div>
+                                    <div class="meta-item">
+                                        <i class="bi bi-currency-rupee"></i>
+                                        <div>
+                                            <strong>Total Cost</strong>
+                                            <span>₹@booking.TotalCost</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                @if (!string.IsNullOrEmpty(booking.SpecialRequests))
+                                {
+                                    <div class="special-requests">
+                                        <strong>Special Requests:</strong>
+                                        <p>@booking.SpecialRequests</p>
+                                    </div>
+                                }
+                            </div>
+
+                            <div class="col-md-4">
+                                <div class="booking-actions">
+                                    @if (booking.Status == "Pending")
+                                    {
+                                        <button class="btn btn-success btn-sm" @onclick="() => ConfirmBooking(booking.Id)">
+                                            <i class="bi bi-check-circle"></i> Confirm
+                                        </button>
+                                        <button class="btn btn-warning btn-sm" @onclick="() => ModifyBooking(booking.Id)">
+                                            <i class="bi bi-pencil"></i> Modify
+                                        </button>
+                                        <button class="btn btn-danger btn-sm" @onclick="() => CancelBooking(booking.Id)">
+                                            <i class="bi bi-x-circle"></i> Cancel
+                                        </button>
+                                    }
+                                    else if (booking.Status == "Confirmed")
+                                    {
+                                        <button class="btn btn-primary btn-sm" @onclick="() => ContactGuide(booking.GuideId)">
+                                            <i class="bi bi-chat-dots"></i> Contact Guide
+                                        </button>
+                                        <button class="btn btn-info btn-sm" @onclick="() => ViewItinerary(booking.Id)">
+                                            <i class="bi bi-map"></i> View Itinerary
+                                        </button>
+                                        @if (booking.TravelDate.Date == DateTime.Today)
+                                        {
+                                            <button class="btn btn-success btn-sm" @onclick="() => StartTrip(booking.Id)">
+                                                <i class="bi bi-play-fill"></i> Start Trip
+                                            </button>
+                                        }
+                                    }
+                                    else if (booking.Status == "Completed")
+                                    {
+                                        <button class="btn btn-warning btn-sm" @onclick="() => LeaveReview(booking.Id)">
+                                            <i class="bi bi-star"></i> Leave Review
+                                        </button>
+                                        <button class="btn btn-primary btn-sm" @onclick="() => BookAgain(booking.Id)">
+                                            <i class="bi bi-arrow-repeat"></i> Book Again
+                                        </button>
+                                    }
+
+                                    <button class="btn btn-outline-secondary btn-sm" @onclick="() => ViewMessages(booking.Id)">
+                                        <i class="bi bi-envelope"></i> Messages
+                                        @if (booking.Messages.Any())
+                                        {
+                                            <span class="badge bg-danger">@booking.Messages.Count</span>
+                                        }
+                                    </button>
+                                </div>
+
+                                <div class="booking-timeline">
+                                    <div class="timeline-item @(booking.BookingDate != default ? "completed" : "")">
+                                        <div class="timeline-icon"><i class="bi bi-calendar-plus"></i></div>
+                                        <div class="timeline-content">
+                                            <strong>Booked</strong>
+                                            <small>@booking.BookingDate.ToString("MMM d")</small>
+                                        </div>
+                                    </div>
+                                    <div class="timeline-item @(booking.Status != "Pending" ? "completed" : "")">
+                                        <div class="timeline-icon"><i class="bi bi-check-circle"></i></div>
+                                        <div class="timeline-content">
+                                            <strong>Confirmed</strong>
+                                            <small>@(booking.Status != "Pending" ? "Done" : "Pending")</small>
+                                        </div>
+                                    </div>
+                                    <div class="timeline-item @(booking.Status == "Completed" ? "completed" : "")">
+                                        <div class="timeline-icon"><i class="bi bi-flag-fill"></i></div>
+                                        <div class="timeline-content">
+                                            <strong>Completed</strong>
+                                            <small>@(booking.Status == "Completed" ? "Done" : booking.TravelDate.ToString("MMM d"))</small>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="no-bookings">
+            <i class="bi bi-calendar-x"></i>
+            <h4>No bookings found</h4>
+            <p>@(selectedStatus == "All" ? "You haven't made any bookings yet." : $"No {selectedStatus.ToLower()} bookings found.")</p>
+            <button class="btn btn-primary" @onclick="CreateNewBooking">
+                <i class="bi bi-plus-circle"></i> Create Your First Booking
+            </button>
+        </div>
+    }
+</div>
+
+<!-- Messages Modal -->
+@if (selectedBooking != null && showMessagesModal)
+{
+    <div class="modal fade show d-block" style="background: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">
+                        <i class="bi bi-chat-dots"></i> Messages - Booking #@selectedBooking.Id
+                    </h5>
+                    <button type="button" class="btn-close" @onclick="CloseMessagesModal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="messages-container">
+                        @if (selectedBooking.Messages.Any())
+                        {
+                            @foreach (var message in selectedBooking.Messages.OrderBy(m => m.Timestamp))
+                            {
+                                <div class="message @(message.IsFromGuide ? "guide-message" : "user-message")">
+                                    <div class="message-header">
+                                        <strong>@message.SenderName</strong>
+                                        <small>@message.Timestamp.ToString("MMM d, h:mm tt")</small>
+                                    </div>
+                                    <div class="message-content">
+                                        @message.Message
+                                    </div>
+                                </div>
+                            }
+                        }
+                        else
+                        {
+                            <div class="no-messages">
+                                <p>No messages yet. Start a conversation with your guide!</p>
+                            </div>
+                        }
+                    </div>
+                    
+                    <div class="message-input">
+                        <div class="input-group">
+                            <input type="text" class="form-control" placeholder="Type your message..." 
+                                   @bind="newMessage" @onkeypress="OnMessageKeyPress" />
+                            <button class="btn btn-primary" @onclick="SendMessage">
+                                <i class="bi bi-send"></i> Send
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<Booking> allBookings = new();
+    private List<Booking> filteredBookings = new();
+    private Booking? selectedBooking;
+    private bool isLoading = true;
+    private bool showMessagesModal = false;
+
+    private string searchTerm = "";
+    private string selectedStatus = "All";
+    private string newMessage = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadBookings();
+    }
+
+    private async Task LoadBookings()
+    {
+        isLoading = true;
+        StateHasChanged();
+
+        // Simulate user ID - in real app, get from authentication
+        int userId = 1;
+        allBookings = await DataService.GetBookingsAsync(userId);
+        
+        // Load related data
+        var guides = await DataService.GetGuidesAsync();
+        var experiences = await DataService.GetExperiencesAsync();
+
+        foreach (var booking in allBookings)
+        {
+            booking.Guide = guides.FirstOrDefault(g => g.Id == booking.GuideId);
+            if (booking.ExperienceId.HasValue)
+            {
+                booking.Experience = experiences.FirstOrDefault(e => e.Id == booking.ExperienceId.Value);
+            }
+        }
+
+        filteredBookings = allBookings.ToList();
+        isLoading = false;
+        StateHasChanged();
+    }
+
+    private string GetBookingCardClass(string status)
+    {
+        return status.ToLower();
+    }
+
+    private async Task FilterByStatus(string status)
+    {
+        selectedStatus = status;
+        await FilterBookings();
+    }
+
+    private async Task OnSearchChanged(ChangeEventArgs e)
+    {
+        searchTerm = e.Value?.ToString() ?? "";
+        await FilterBookings();
+    }
+
+    private async Task FilterBookings()
+    {
+        await Task.Delay(100);
+
+        filteredBookings = allBookings.Where(booking =>
+        {
+            // Status filter
+            if (selectedStatus != "All" && booking.Status != selectedStatus)
+                return false;
+
+            // Search filter
+            if (!string.IsNullOrEmpty(searchTerm))
+            {
+                var searchLower = searchTerm.ToLower();
+                if (booking.Guide != null && !booking.Guide.Name.ToLower().Contains(searchLower) &&
+                    booking.Experience != null && !booking.Experience.Title.ToLower().Contains(searchLower) &&
+                    !booking.Id.ToString().Contains(searchTerm))
+                    return false;
+            }
+
+            return true;
+        }).OrderByDescending(b => b.BookingDate).ToList();
+
+        StateHasChanged();
+    }
+
+    private async Task CreateNewBooking()
+    {
+        await JSRuntime.InvokeVoidAsync("alert", "Redirecting to create new booking...");
+    }
+
+    private async Task ConfirmBooking(int bookingId)
+    {
+        await JSRuntime.InvokeVoidAsync("alert", $"Confirming booking {bookingId}");
+        // Update booking status logic here
+    }
+
+    private async Task ModifyBooking(int bookingId)
+    {
+        await JSRuntime.InvokeVoidAsync("alert", $"Modifying booking {bookingId}");
+    }
+
+    private async Task CancelBooking(int bookingId)
+    {
+        var confirmed = await JSRuntime.InvokeAsync<bool>("confirm", "Are you sure you want to cancel this booking?");
+        if (confirmed)
+        {
+            await JSRuntime.InvokeVoidAsync("alert", $"Cancelling booking {bookingId}");
+        }
+    }
+
+    private async Task ContactGuide(int guideId)
+    {
+        await JSRuntime.InvokeVoidAsync("alert", $"Opening chat with guide {guideId}");
+    }
+
+    private async Task ViewItinerary(int bookingId)
+    {
+        await JSRuntime.InvokeVoidAsync("alert", $"Viewing itinerary for booking {bookingId}");
+    }
+
+    private async Task StartTrip(int bookingId)
+    {
+        await JSRuntime.InvokeVoidAsync("alert", $"Starting trip for booking {bookingId}");
+    }
+
+    private async Task LeaveReview(int bookingId)
+    {
+        await JSRuntime.InvokeVoidAsync("alert", $"Opening review form for booking {bookingId}");
+    }
+
+    private async Task BookAgain(int bookingId)
+    {
+        await JSRuntime.InvokeVoidAsync("alert", $"Creating new booking based on booking {bookingId}");
+    }
+
+    private void ViewMessages(int bookingId)
+    {
+        selectedBooking = allBookings.FirstOrDefault(b => b.Id == bookingId);
+        showMessagesModal = true;
+        StateHasChanged();
+    }
+
+    private void CloseMessagesModal()
+    {
+        selectedBooking = null;
+        showMessagesModal = false;
+        StateHasChanged();
+    }
+
+    private async Task OnMessageKeyPress(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && !string.IsNullOrWhiteSpace(newMessage))
+        {
+            await SendMessage();
+        }
+    }
+
+    private async Task SendMessage()
+    {
+        if (selectedBooking != null && !string.IsNullOrWhiteSpace(newMessage))
+        {
+            var message = new BookingMessage
+            {
+                Id = selectedBooking.Messages.Count + 1,
+                BookingId = selectedBooking.Id,
+                SenderId = "user",
+                SenderName = "You",
+                Message = newMessage,
+                Timestamp = DateTime.Now,
+                IsFromGuide = false
+            };
+
+            selectedBooking.Messages.Add(message);
+            newMessage = "";
+            StateHasChanged();
+
+            await Task.Delay(100); // Small delay to show message was sent
+        }
+    }
+}

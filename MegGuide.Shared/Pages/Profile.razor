@@ -1,0 +1,552 @@
+@page "/profile"
+@using MegGuide.Shared.Models
+@using MegGuide.Shared.Services
+@inject IDataService DataService
+@inject IJSRuntime JSRuntime
+
+<PageTitle>My Profile - MegGuide</PageTitle>
+
+<div class="profile-container">
+    <!-- Header Section -->
+    <div class="profile-header">
+        <div class="profile-banner">
+            <div class="profile-avatar-section">
+                <img src="@userProfile.ProfileImage" alt="@userProfile.Name" class="profile-avatar" />
+                <button class="btn btn-outline-light btn-sm avatar-edit" @onclick="ChangeProfilePhoto">
+                    <i class="bi bi-camera"></i>
+                </button>
+            </div>
+            <div class="profile-info">
+                <h2>@userProfile.Name</h2>
+                <p>@userProfile.TravelStyle Traveler</p>
+                <div class="profile-stats">
+                    <div class="stat">
+                        <strong>@userProfile.FavoriteGuides.Count</strong>
+                        <span>Favorite Guides</span>
+                    </div>
+                    <div class="stat">
+                        <strong>@userProfile.FavoriteExperiences.Count</strong>
+                        <span>Saved Experiences</span>
+                    </div>
+                    <div class="stat">
+                        <strong>@GetTotalBookings()</strong>
+                        <span>Total Bookings</span>
+                    </div>
+                </div>
+            </div>
+            <div class="subscription-badge">
+                <div class="subscription-tier @userProfile.SubscriptionTier.ToLower()">
+                    <i class="bi @GetSubscriptionIcon()"></i>
+                    <span>@userProfile.SubscriptionTier</span>
+                </div>
+                @if (userProfile.SubscriptionTier != "Free")
+                {
+                    <small>Expires: @userProfile.SubscriptionExpiry.ToString("MMM d, yyyy")</small>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- Profile Tabs -->
+    <div class="profile-tabs">
+        <ul class="nav nav-tabs">
+            <li class="nav-item">
+                <button class="nav-link @(activeTab == "personal" ? "active" : "")" @onclick='@(() => SetActiveTab("personal"))'>
+                    <i class="bi bi-person"></i> Personal Info
+                </button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link @(activeTab == "preferences" ? "active" : "")" @onclick='@(() => SetActiveTab("preferences"))'>
+                    <i class="bi bi-heart"></i> Preferences
+                </button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link @(activeTab == "security" ? "active" : "")" @onclick='@(() => SetActiveTab("security"))'>
+                    <i class="bi bi-shield-check"></i> Security
+                </button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link @(activeTab == "documents" ? "active" : "")" @onclick='@(() => SetActiveTab("documents"))'>
+                    <i class="bi bi-file-earmark-text"></i> Documents
+                </button>
+            </li>
+        </ul>
+    </div>
+
+    <!-- Tab Content -->
+    <div class="tab-content">
+        @if (activeTab == "personal")
+        {
+            <div class="tab-pane active">
+                <div class="row">
+                    <div class="col-md-8">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5><i class="bi bi-person-fill"></i> Personal Information</h5>
+                            </div>
+                            <div class="card-body">
+                                <form @onsubmit="SavePersonalInfo" @onsubmit:preventDefault="true">
+                                    <div class="row">
+                                        <div class="col-md-6 mb-3">
+                                            <label class="form-label">Full Name</label>
+                                            <input type="text" class="form-control" @bind="userProfile.Name" />
+                                        </div>
+                                        <div class="col-md-6 mb-3">
+                                            <label class="form-label">Email Address</label>
+                                            <input type="email" class="form-control" @bind="userProfile.Email" />
+                                        </div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-6 mb-3">
+                                            <label class="form-label">Phone Number</label>
+                                            <input type="tel" class="form-control" @bind="userProfile.Phone" />
+                                        </div>
+                                        <div class="col-md-6 mb-3">
+                                            <label class="form-label">Travel Style</label>
+                                            <select class="form-select" @bind="userProfile.TravelStyle">
+                                                <option value="Solo Explorer">Solo Explorer</option>
+                                                <option value="Family Traveler">Family Traveler</option>
+                                                <option value="Group Adventurer">Group Adventurer</option>
+                                                <option value="Photographer">Photographer</option>
+                                                <option value="Culture Enthusiast">Culture Enthusiast</option>
+                                                <option value="Nature Lover">Nature Lover</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label">Current Location</label>
+                                        <input type="text" class="form-control" @bind="userProfile.CurrentLocation.Address" />
+                                    </div>
+                                    <button type="submit" class="btn btn-primary">
+                                        <i class="bi bi-check-circle"></i> Save Changes
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5><i class="bi bi-translate"></i> Languages</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="language-selection">
+                                    @foreach (var language in availableLanguages)
+                                    {
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" 
+                                                   checked="@userProfile.PreferredLanguages.Contains(language)"
+                                                   @onchange="(e) => ToggleLanguage(language, (bool)e.Value!)" />
+                                            <label class="form-check-label">@language</label>
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+        else if (activeTab == "preferences")
+        {
+            <div class="tab-pane active">
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5><i class="bi bi-heart-fill"></i> Travel Interests</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="interests-grid">
+                                    @foreach (var interest in availableInterests)
+                                    {
+                                        <div class="interest-item @(userProfile.Interests.Contains(interest) ? "selected" : "")"
+                                             @onclick="() => ToggleInterest(interest)">
+                                            <i class="bi @GetInterestIcon(interest)"></i>
+                                            <span>@interest</span>
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5><i class="bi bi-bell-fill"></i> Notification Preferences</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="notification-settings">
+                                    <div class="setting-item">
+                                        <div class="setting-info">
+                                            <strong>Weather Alerts</strong>
+                                            <small>Get notified about weather conditions</small>
+                                        </div>
+                                        <div class="form-check form-switch">
+                                            <input class="form-check-input" type="checkbox" checked />
+                                        </div>
+                                    </div>
+                                    <div class="setting-item">
+                                        <div class="setting-info">
+                                            <strong>Event Notifications</strong>
+                                            <small>Alerts about festivals and local events</small>
+                                        </div>
+                                        <div class="form-check form-switch">
+                                            <input class="form-check-input" type="checkbox" checked />
+                                        </div>
+                                    </div>
+                                    <div class="setting-item">
+                                        <div class="setting-info">
+                                            <strong>Guide Messages</strong>
+                                            <small>Messages from your guides</small>
+                                        </div>
+                                        <div class="form-check form-switch">
+                                            <input class="form-check-input" type="checkbox" checked />
+                                        </div>
+                                    </div>
+                                    <div class="setting-item">
+                                        <div class="setting-info">
+                                            <strong>Booking Updates</strong>
+                                            <small>Status updates for your bookings</small>
+                                        </div>
+                                        <div class="form-check form-switch">
+                                            <input class="form-check-input" type="checkbox" checked />
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+        else if (activeTab == "security")
+        {
+            <div class="tab-pane active">
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5><i class="bi bi-key-fill"></i> Change Password</h5>
+                            </div>
+                            <div class="card-body">
+                                <form @onsubmit="ChangePassword" @onsubmit:preventDefault="true">
+                                    <div class="mb-3">
+                                        <label class="form-label">Current Password</label>
+                                        <input type="password" class="form-control" @bind="currentPassword" />
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label">New Password</label>
+                                        <input type="password" class="form-control" @bind="newPassword" />
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label">Confirm New Password</label>
+                                        <input type="password" class="form-control" @bind="confirmPassword" />
+                                    </div>
+                                    <button type="submit" class="btn btn-primary">
+                                        <i class="bi bi-shield-check"></i> Update Password
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5><i class="bi bi-device-hdd"></i> Login Activity</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="activity-list">
+                                    <div class="activity-item">
+                                        <div class="activity-info">
+                                            <i class="bi bi-phone"></i>
+                                            <div>
+                                                <strong>Mobile App</strong>
+                                                <small>Current session • Shillong, ML</small>
+                                            </div>
+                                        </div>
+                                        <span class="badge bg-success">Active</span>
+                                    </div>
+                                    <div class="activity-item">
+                                        <div class="activity-info">
+                                            <i class="bi bi-laptop"></i>
+                                            <div>
+                                                <strong>Web Browser</strong>
+                                                <small>2 hours ago • New Delhi, DL</small>
+                                            </div>
+                                        </div>
+                                        <button class="btn btn-outline-danger btn-sm">Logout</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+        else if (activeTab == "documents")
+        {
+            <div class="tab-pane active">
+                <div class="row">
+                    <div class="col-md-8">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5><i class="bi bi-file-earmark-text-fill"></i> Identity Documents</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="document-section">
+                                    <div class="row">
+                                        <div class="col-md-6 mb-3">
+                                            <label class="form-label">Document Type</label>
+                                            <select class="form-select" @bind="userProfile.IdCardType">
+                                                <option value="">Select Document</option>
+                                                <option value="Passport">Passport</option>
+                                                <option value="Aadhaar">Aadhaar Card</option>
+                                                <option value="Driving License">Driving License</option>
+                                                <option value="Voter ID">Voter ID</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-6 mb-3">
+                                            <label class="form-label">Document Number</label>
+                                            <input type="text" class="form-control" @bind="userProfile.IdCardNumber" 
+                                                   placeholder="Enter document number" />
+                                        </div>
+                                    </div>
+
+                                    @if (!string.IsNullOrEmpty(userProfile.IdCardImage))
+                                    {
+                                        <div class="uploaded-document">
+                                            <h6>Uploaded Document</h6>
+                                            <div class="document-preview">
+                                                <img src="@userProfile.IdCardImage" alt="ID Document" />
+                                                <div class="document-info">
+                                                    <strong>@userProfile.IdCardType</strong>
+                                                    <span>@userProfile.IdCardNumber</span>
+                                                    <div class="document-status verified">
+                                                        <i class="bi bi-check-circle-fill"></i> Verified
+                                                    </div>
+                                                </div>
+                                                <button class="btn btn-outline-danger btn-sm" @onclick="RemoveDocument">
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="upload-section">
+                                            <div class="upload-area" @onclick="UploadDocument">
+                                                <i class="bi bi-cloud-upload"></i>
+                                                <h6>Upload Document</h6>
+                                                <p>Drag and drop or click to select your ID document</p>
+                                                <small>Supports JPG, PNG, PDF (Max 5MB)</small>
+                                            </div>
+                                        </div>
+                                    }
+
+                                    <div class="security-note">
+                                        <i class="bi bi-shield-lock"></i>
+                                        <div>
+                                            <strong>Your Privacy is Protected</strong>
+                                            <p>Documents are encrypted and used only for verification. We never share your personal information with third parties.</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5><i class="bi bi-info-circle"></i> Why Verify?</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="benefits-list">
+                                    <div class="benefit-item">
+                                        <i class="bi bi-check-circle text-success"></i>
+                                        <span>Trusted by guides and local communities</span>
+                                    </div>
+                                    <div class="benefit-item">
+                                        <i class="bi bi-check-circle text-success"></i>
+                                        <span>Faster booking approvals</span>
+                                    </div>
+                                    <div class="benefit-item">
+                                        <i class="bi bi-check-circle text-success"></i>
+                                        <span>Enhanced safety features</span>
+                                    </div>
+                                    <div class="benefit-item">
+                                        <i class="bi bi-check-circle text-success"></i>
+                                        <span>Access to exclusive experiences</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private UserProfile userProfile = new();
+    private string activeTab = "personal";
+    private bool isLoading = true;
+
+    // Form fields
+    private string currentPassword = "";
+    private string newPassword = "";
+    private string confirmPassword = "";
+
+    // Available options
+    private List<string> availableLanguages = new() { "English", "Hindi", "Khasi", "Garo", "Bengali", "Assamese" };
+    private List<string> availableInterests = new() 
+    { 
+        "Adventure", "Culture", "Photography", "Local Cuisine", "Trekking", 
+        "Wildlife", "Spiritual", "Festivals", "Villages", "History" 
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadUserProfile();
+    }
+
+    private async Task LoadUserProfile()
+    {
+        isLoading = true;
+        StateHasChanged();
+
+        // Simulate user ID - in real app, get from authentication
+        userProfile = await DataService.GetUserProfileAsync(1);
+
+        isLoading = false;
+        StateHasChanged();
+    }
+
+    private void SetActiveTab(string tab)
+    {
+        activeTab = tab;
+        StateHasChanged();
+    }
+
+    private string GetSubscriptionIcon()
+    {
+        return userProfile.SubscriptionTier switch
+        {
+            "Free" => "bi-person",
+            "Plus" => "bi-star",
+            "Pro" => "bi-gem",
+            _ => "bi-person"
+        };
+    }
+
+    private int GetTotalBookings()
+    {
+        // In real app, get from booking service
+        return 5;
+    }
+
+    private string GetInterestIcon(string interest)
+    {
+        return interest switch
+        {
+            "Adventure" => "bi-mountain",
+            "Culture" => "bi-people",
+            "Photography" => "bi-camera",
+            "Local Cuisine" => "bi-cup-hot",
+            "Trekking" => "bi-boot",
+            "Wildlife" => "bi-tree",
+            "Spiritual" => "bi-peace",
+            "Festivals" => "bi-music-note-beamed",
+            "Villages" => "bi-house-heart",
+            "History" => "bi-book",
+            _ => "bi-star"
+        };
+    }
+
+    private void ToggleLanguage(string language, bool isSelected)
+    {
+        if (isSelected)
+        {
+            if (!userProfile.PreferredLanguages.Contains(language))
+            {
+                userProfile.PreferredLanguages.Add(language);
+            }
+        }
+        else
+        {
+            userProfile.PreferredLanguages.Remove(language);
+        }
+        StateHasChanged();
+    }
+
+    private void ToggleInterest(string interest)
+    {
+        if (userProfile.Interests.Contains(interest))
+        {
+            userProfile.Interests.Remove(interest);
+        }
+        else
+        {
+            userProfile.Interests.Add(interest);
+        }
+        StateHasChanged();
+    }
+
+    private async Task SavePersonalInfo()
+    {
+        var success = await DataService.UpdateUserProfileAsync(userProfile);
+        if (success)
+        {
+            await JSRuntime.InvokeVoidAsync("alert", "Profile updated successfully!");
+        }
+        else
+        {
+            await JSRuntime.InvokeVoidAsync("alert", "Error updating profile. Please try again.");
+        }
+    }
+
+    private async Task ChangePassword()
+    {
+        if (string.IsNullOrWhiteSpace(currentPassword) || string.IsNullOrWhiteSpace(newPassword))
+        {
+            await JSRuntime.InvokeVoidAsync("alert", "Please fill in all password fields.");
+            return;
+        }
+
+        if (newPassword != confirmPassword)
+        {
+            await JSRuntime.InvokeVoidAsync("alert", "New passwords do not match.");
+            return;
+        }
+
+        await JSRuntime.InvokeVoidAsync("alert", "Password updated successfully!");
+        
+        // Clear form
+        currentPassword = "";
+        newPassword = "";
+        confirmPassword = "";
+        StateHasChanged();
+    }
+
+    private async Task ChangeProfilePhoto()
+    {
+        await JSRuntime.InvokeVoidAsync("alert", "Profile photo update functionality will be available soon!");
+    }
+
+    private async Task UploadDocument()
+    {
+        await JSRuntime.InvokeVoidAsync("alert", "Document upload functionality will be available soon!");
+        
+        // Simulate document upload
+        userProfile.IdCardImage = "sample-document.jpg";
+        StateHasChanged();
+    }
+
+    private void RemoveDocument()
+    {
+        userProfile.IdCardImage = "";
+        userProfile.IdCardNumber = "";
+        StateHasChanged();
+    }
+}

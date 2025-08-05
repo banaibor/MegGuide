@@ -1,0 +1,400 @@
+﻿@page "/"
+@using MegGuide.Shared.Services
+@using MegGuide.Shared.Models
+@inject IFormFactor FormFactor
+@inject IJSRuntime JSRuntime
+@inject IDataService DataService
+@inject IImageService ImageService
+
+<PageTitle>MegGuide - Discover Authentic Meghalaya</PageTitle>
+
+<div class="home-container">
+    <!-- Hero Section -->
+    <section class="hero-section">
+        <div class="hero-content">
+            <h1 class="hero-title">
+                <span class="text-primary">Discover</span> Authentic Meghalaya
+            </h1>
+            <p class="hero-subtitle">
+                Connect with licensed local guides, explore hidden villages, and experience the soul of Northeast India
+            </p>
+            <div class="hero-buttons">
+                <a href="/map" class="btn btn-primary btn-lg me-3">
+                    <i class="bi bi-map-fill"></i> Explore Map
+                </a>
+                <a href="/guides" class="btn btn-outline-primary btn-lg">
+                    <i class="bi bi-person-badge"></i> Find Guides
+                </a>
+            </div>
+        </div>
+        <div class="hero-image">
+            <img src="@ImageService.GetFallbackImage()" 
+                 alt="Meghalaya Landscape" 
+                 class="img-fluid rounded" />
+        </div>
+    </section>
+
+    <!-- Quick Stats -->
+    <section class="stats-section">
+        <div class="row text-center">
+            <div class="col-6 col-md-3">
+                <div class="stat-item">
+                    <h3 class="stat-number text-primary">150+</h3>
+                    <p class="stat-label">Verified Guides</p>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="stat-item">
+                    <h3 class="stat-number text-success">50+</h3>
+                    <p class="stat-label">Villages</p>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="stat-item">
+                    <h3 class="stat-number text-warning">200+</h3>
+                    <p class="stat-label">Experiences</p>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="stat-item">
+                    <h3 class="stat-number text-info">25+</h3>
+                    <p class="stat-label">Road Trips</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Featured Experiences -->
+    <section class="featured-section">
+        <h2 class="section-title">Featured Experiences</h2>
+        <div class="row">
+            @if (featuredExperiences.Any())
+            {
+                @foreach (var experience in featuredExperiences.Take(4))
+                {
+                    <div class="col-md-6 col-lg-3 mb-4">
+                        <div class="experience-card">
+                            <img src="@ImageService.GetFallbackImage()" 
+                                 alt="@experience.Title" 
+                                 class="card-img-top" />
+                            <div class="card-body">
+                                <h5 class="card-title">@experience.Title</h5>
+                                <p class="card-text">@(experience.Description.Length > 100 ? experience.Description.Substring(0, 100) + "..." : experience.Description)</p>
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <span class="price text-primary fw-bold">₹@experience.Price</span>
+                                    <span class="rating">
+                                        <i class="bi bi-star-fill text-warning"></i> @experience.Rating.ToString("F1")
+                                    </span>
+                                </div>
+                                <a href="/experiences/@experience.Id" class="btn btn-primary mt-2">Book Now</a>
+                            </div>
+                        </div>
+                    </div>
+                }
+            }
+            else
+            {
+                <!-- Fallback static content while loading -->
+                <div class="col-md-6 mb-4">
+                    <div class="experience-card">
+                        <img src="@ImageService.GetFallbackImage()" 
+                             alt="Living Root Bridge" 
+                             class="card-img-top" />
+                        <div class="card-body">
+                            <h5 class="card-title">Living Root Bridge Trek</h5>
+                            <p class="card-text">Experience the iconic double-decker living root bridge in Nongriat village.</p>
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="price text-primary fw-bold">₹2,500</span>
+                                <span class="rating">
+                                    <i class="bi bi-star-fill text-warning"></i> 4.9
+                                </span>
+                            </div>
+                            <a href="/experiences/1" class="btn btn-primary mt-2">Book Now</a>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6 mb-4">
+                    <div class="experience-card">
+                        <img src="@ImageService.GetFallbackImage()" 
+                             alt="Mawlynnong Village" 
+                             class="card-img-top" />
+                        <div class="card-body">
+                            <h5 class="card-title">Mawlynnong Cultural Tour</h5>
+                            <p class="card-text">Visit Asia's cleanest village and experience traditional Khasi culture.</p>
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="price text-primary fw-bold">₹1,800</span>
+                                <span class="rating">
+                                    <i class="bi bi-star-fill text-warning"></i> 4.8
+                                </span>
+                            </div>
+                            <a href="/experiences/2" class="btn btn-primary mt-2">Book Now</a>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </section>
+
+    <!-- Photo Gallery Preview -->
+    <section class="gallery-preview-section">
+        <h2 class="section-title">Discover Meghalaya</h2>
+        <div class="photo-gallery-grid">
+            @foreach (var photo in galleryPhotos)
+            {
+                <div class="gallery-item" @onclick="() => OpenPhotoModal(photo)">
+                    <img src="@ImageService.GetFallbackImage()" 
+                         alt="@photo.Title" />
+                    <div class="gallery-overlay">
+                        <h6>@photo.Title</h6>
+                        <p>@photo.Location</p>
+                    </div>
+                </div>
+            }
+        </div>
+        <div class="text-center mt-4">
+            <a href="/gallery" class="btn btn-outline-primary">
+                <i class="bi bi-images"></i> View Full Gallery
+            </a>
+        </div>
+    </section>
+
+    <!-- Live Weather & Recommendations -->
+    <section class="live-info-section">
+        <div class="row">
+            <div class="col-md-6 mb-4">
+                <div class="info-card weather-card">
+                    <h4><i class="bi bi-cloud-sun"></i> Current Weather</h4>
+                    <div class="weather-info">
+                        <div class="temperature">@currentWeather.Temperature°C</div>
+                        <div class="condition">@currentWeather.Condition</div>
+                        <div class="recommendation text-success">@currentWeather.TravelRecommendation</div>
+                    </div>
+                    <div class="weather-background">
+                        <img src="@ImageService.GetFallbackImage()" 
+                             alt="Weather" 
+                             class="weather-bg-image" />
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6 mb-4">
+                <div class="info-card recommendation-card">
+                    <h4><i class="bi bi-lightbulb"></i> Today's Recommendation</h4>
+                    <div class="recommendation-content">
+                        <h6>@dailyRecommendation.Title</h6>
+                        <p>@dailyRecommendation.Description</p>
+                        <div class="recommendation-image">
+                            <img src="@ImageService.GetFallbackImage()" 
+                                 alt="@dailyRecommendation.Title" />
+                        </div>
+                        <a href="@dailyRecommendation.ActionUrl" class="btn btn-sm btn-outline-primary">
+                            @dailyRecommendation.ActionText
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Quick Actions -->
+    <section class="quick-actions-section">
+        <h3 class="section-title">Quick Actions</h3>
+        <div class="row">
+            <div class="col-6 col-md-3 mb-3">
+                <a href="/guides" class="quick-action-card">
+                    <i class="bi bi-person-badge-fill"></i>
+                    <span>Find Guides</span>
+                </a>
+            </div>
+            <div class="col-6 col-md-3 mb-3">
+                <a href="/experiences" class="quick-action-card">
+                    <i class="bi bi-star-fill"></i>
+                    <span>Experiences</span>
+                </a>
+            </div>
+            <div class="col-6 col-md-3 mb-3">
+                <a href="/roadtrips" class="quick-action-card">
+                    <i class="bi bi-truck"></i>
+                    <span>Road Trips</span>
+                </a>
+            </div>
+            <div class="col-6 col-md-3 mb-3">
+                <a href="/alerts" class="quick-action-card">
+                    <i class="bi bi-bell-fill"></i>
+                    <span>Live Alerts</span>
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- Platform Info -->
+    <section class="platform-info-section">
+        <div class="row align-items-center">
+            <div class="col-md-6">
+                <h3>Why Choose MegGuide?</h3>
+                <ul class="feature-list">
+                    <li><i class="bi bi-check-circle-fill text-success"></i> Licensed & Verified Guides</li>
+                    <li><i class="bi bi-check-circle-fill text-success"></i> Real-time Weather & Updates</li>
+                    <li><i class="bi bi-check-circle-fill text-success"></i> Authentic Village Experiences</li>
+                    <li><i class="bi bi-check-circle-fill text-success"></i> Road-trip Ready Routes</li>
+                    <li><i class="bi bi-check-circle-fill text-success"></i> Direct Community Benefits</li>
+                </ul>
+            </div>
+            <div class="col-md-6 text-center">
+                <div class="platform-badge">
+                    <h4>Running on</h4>
+                    <p><em>@factor</em> using <em>@platform</em></p>
+                    <img src="@ImageService.GetFallbackImage()" 
+                         alt="MegGuide Logo" 
+                         class="platform-logo" />
+                </div>
+            </div>
+        </div>
+    </section>
+</div>
+
+<!-- Photo Modal -->
+@if (selectedPhoto != null)
+{
+    <div class="modal fade show d-block" style="background: rgba(0,0,0,0.8);" @onclick="ClosePhotoModal">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content bg-transparent border-0">
+                <div class="modal-body p-0">
+                    <img src="@ImageService.GetFallbackImage()" 
+                         alt="@selectedPhoto.Title" 
+                         class="img-fluid" />
+                    <div class="photo-modal-info">
+                        <h4>@selectedPhoto.Title</h4>
+                        <p>@selectedPhoto.Location</p>
+                        <small>@selectedPhoto.Description</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private string factor => FormFactor.GetFormFactor();
+    private string platform => FormFactor.GetPlatform();
+    
+    private List<Experience> featuredExperiences = new();
+    private WeatherInfo currentWeather = new();
+    private DailyRecommendation dailyRecommendation = new();
+    private List<GalleryPhoto> galleryPhotos = new();
+    private GalleryPhoto? selectedPhoto;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadHomeData();
+    }
+
+    private async Task LoadHomeData()
+    {
+        // Load featured experiences
+        var allExperiences = await DataService.GetExperiencesAsync();
+        featuredExperiences = allExperiences.Where(e => e.Rating >= 4.5).Take(4).ToList();
+
+        // Load weather data
+        var userLocation = new Location { Latitude = 25.5788, Longitude = 91.8933 };
+        currentWeather = await DataService.GetWeatherInfoAsync(userLocation);
+
+        // Load daily recommendation
+        dailyRecommendation = GetDailyRecommendation();
+
+        // Load gallery photos
+        galleryPhotos = GetGalleryPhotos();
+
+        StateHasChanged();
+    }
+
+    private string GetWeatherImage(string condition)
+    {
+        return condition.ToLower() switch
+        {
+            var c when c.Contains("sunny") => "sunny.jpg",
+            var c when c.Contains("cloudy") => "cloudy.jpg",
+            var c when c.Contains("rain") => "rainy.jpg",
+            var c when c.Contains("storm") => "stormy.jpg",
+            var c when c.Contains("fog") => "foggy.jpg",
+            _ => "partly-cloudy.jpg"
+        };
+    }
+
+    private DailyRecommendation GetDailyRecommendation()
+    {
+        var recommendations = new List<DailyRecommendation>
+        {
+            new()
+            {
+                Title = "Best Sunset Viewpoint",
+                Description = "Laitlum Canyons offers spectacular sunset views today. Best time: 5:30 PM",
+                ImagePath = "recommendations/laitlum-sunset.jpg",
+                ActionUrl = "/map?location=laitlum",
+                ActionText = "Navigate"
+            },
+            new()
+            {
+                Title = "Perfect Trekking Weather",
+                Description = "Ideal conditions for the Living Root Bridge trek in Nongriat village",
+                ImagePath = "recommendations/root-bridge-trek.jpg",
+                ActionUrl = "/experiences?category=trekking",
+                ActionText = "Book Trek"
+            },
+            new()
+            {
+                Title = "Village Festival Today",
+                Description = "Traditional Khasi festival happening in Mawlynnong village",
+                ImagePath = "recommendations/village-festival.jpg",
+                ActionUrl = "/villages/mawlynnong",
+                ActionText = "Learn More"
+            }
+        };
+
+        // Return a random recommendation or based on current conditions
+        return recommendations[DateTime.Now.Day % recommendations.Count];
+    }
+
+    private List<GalleryPhoto> GetGalleryPhotos()
+    {
+        return new List<GalleryPhoto>
+        {
+            new() { Title = "Living Root Bridge", Location = "Nongriat Village", ThumbnailPath = "gallery/thumbs/root-bridge-thumb.jpg", FullPath = "gallery/root-bridge-full.jpg", Description = "Ancient Khasi engineering marvel" },
+            new() { Title = "Umiam Lake", Location = "Shillong", ThumbnailPath = "gallery/thumbs/umiam-thumb.jpg", FullPath = "gallery/umiam-full.jpg", Description = "Serene artificial lake surrounded by hills" },
+            new() { Title = "Cleanest Village", Location = "Mawlynnong", ThumbnailPath = "gallery/thumbs/mawlynnong-thumb.jpg", FullPath = "gallery/mawlynnong-full.jpg", Description = "Asia's cleanest village" },
+            new() { Title = "Seven Sisters Falls", Location = "Cherrapunji", ThumbnailPath = "gallery/thumbs/seven-sisters-thumb.jpg", FullPath = "gallery/seven-sisters-full.jpg", Description = "Magnificent seven-tiered waterfall" },
+            new() { Title = "Shillong Peak", Location = "Shillong", ThumbnailPath = "gallery/thumbs/shillong-peak-thumb.jpg", FullPath = "gallery/shillong-peak-full.jpg", Description = "Highest point in Shillong" },
+            new() { Title = "Dawki River", Location = "Dawki", ThumbnailPath = "gallery/thumbs/dawki-thumb.jpg", FullPath = "gallery/dawki-full.jpg", Description = "Crystal clear waters of Umngot River" }
+        };
+    }
+
+    private void OpenPhotoModal(GalleryPhoto photo)
+    {
+        selectedPhoto = photo;
+        StateHasChanged();
+    }
+
+    private void ClosePhotoModal()
+    {
+        selectedPhoto = null;
+        StateHasChanged();
+    }
+
+    // Supporting classes
+    public class DailyRecommendation
+    {
+        public string Title { get; set; } = "";
+        public string Description { get; set; } = "";
+        public string ImagePath { get; set; } = "";
+        public string ActionUrl { get; set; } = "";
+        public string ActionText { get; set; } = "";
+    }
+
+    public class GalleryPhoto
+    {
+        public string Title { get; set; } = "";
+        public string Location { get; set; } = "";
+        public string ThumbnailPath { get; set; } = "";
+        public string FullPath { get; set; } = "";
+        public string Description { get; set; } = "";
+    }
+}

@@ -1,0 +1,276 @@
+﻿@page "/map"
+@using MegGuide.Shared.Models
+@using MegGuide.Shared.Services
+@inject IJSRuntime JSRuntime
+
+<PageTitle>Explore Map - MegGuide</PageTitle>
+
+<div class="map-container">
+    <!-- Map Header -->
+    <div class="map-header">
+        <div class="d-flex justify-content-between align-items-center">
+            <h2><i class="bi bi-map-fill"></i> Live Exploration Map</h2>
+            <div class="map-controls">
+                <button class="btn btn-outline-primary btn-sm me-2" @onclick="ShowMyLocation">
+                    <i class="bi bi-geo-alt-fill"></i> My Location
+                </button>
+                <button class="btn btn-outline-success btn-sm" @onclick="ShowLiveUpdates">
+                    <i class="bi bi-broadcast"></i> Live Updates
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Live Status Bar -->
+    <div class="status-bar">
+        <div class="row">
+            <div class="col-md-3">
+                <div class="status-item">
+                    <i class="bi bi-geo-alt-fill text-primary"></i>
+                    <span>@currentLocation</span>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="status-item">
+                    <i class="bi bi-thermometer-half text-warning"></i>
+                    <span>@currentWeather</span>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="status-item">
+                    <i class="bi bi-people-fill text-success"></i>
+                    <span>@nearbyGuides Guides Nearby</span>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="status-item">
+                    <i class="bi bi-bell-fill text-info"></i>
+                    <span>@activeAlerts Active Alerts</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Map Container -->
+    <div class="interactive-map">
+        <div class="map-placeholder">
+            <div class="map-overlay">
+                <h4>Interactive Map View</h4>
+                <p>GPS: @userLatitude, @userLongitude</p>
+                <div class="map-layers">
+                    <button class="layer-btn @(showGuides ? "active" : "")" @onclick="ToggleGuides">
+                        <i class="bi bi-person-badge"></i> Guides
+                    </button>
+                    <button class="layer-btn @(showExperiences ? "active" : "")" @onclick="ToggleExperiences">
+                        <i class="bi bi-star"></i> Experiences
+                    </button>
+                    <button class="layer-btn @(showVillages ? "active" : "")" @onclick="ToggleVillages">
+                        <i class="bi bi-tree"></i> Villages
+                    </button>
+                    <button class="layer-btn @(showRoadTrips ? "active" : "")" @onclick="ToggleRoadTrips">
+                        <i class="bi bi-truck"></i> Routes
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Live Suggestions Panel -->
+    @if (showLivePanel)
+    {
+        <div class="live-panel">
+            <div class="panel-header">
+                <h5><i class="bi bi-lightbulb-fill"></i> Live Suggestions</h5>
+                <button class="btn-close" @onclick="() => showLivePanel = false"></button>
+            </div>
+            <div class="suggestions-list">
+                @foreach (var suggestion in liveSuggestions)
+                {
+                    <div class="suggestion-item @(suggestion.RequiresSubscription ? "premium" : "")">
+                        <div class="suggestion-header">
+                            <strong>@suggestion.Title</strong>
+                            @if (suggestion.RequiresSubscription)
+                            {
+                                <span class="badge bg-warning">Pro</span>
+                            }
+                        </div>
+                        <p>@suggestion.Message</p>
+                        <div class="suggestion-actions">
+                            <button class="btn btn-sm btn-primary">@suggestion.ActionType</button>
+                            <small class="text-muted">@suggestion.Timestamp.ToString("HH:mm")</small>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+
+    <!-- Map Markers Info -->
+    <div class="markers-info">
+        <div class="row">
+            @if (showGuides && nearbyGuidesList.Any())
+            {
+                <div class="col-md-6 mb-3">
+                    <div class="info-panel">
+                        <h6><i class="bi bi-person-badge-fill"></i> Nearby Guides</h6>
+                        @foreach (var guide in nearbyGuidesList.Take(3))
+                        {
+                            <div class="marker-item">
+                                <img src="@guide.ProfileImage" alt="@guide.Name" class="marker-avatar" />
+                                <div class="marker-details">
+                                    <strong>@guide.Name</strong>
+                                    <div class="marker-meta">
+                                        <span class="rating">
+                                            <i class="bi bi-star-fill"></i> @guide.Rating
+                                        </span>
+                                        <span class="distance">2.1 km away</span>
+                                    </div>
+                                    <div class="specialties">
+                                        @string.Join(", ", guide.Specialties.Take(2))
+                                    </div>
+                                </div>
+                                <button class="btn btn-sm btn-primary">Contact</button>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+
+            @if (showExperiences && nearbyExperiences.Any())
+            {
+                <div class="col-md-6 mb-3">
+                    <div class="info-panel">
+                        <h6><i class="bi bi-star-fill"></i> Nearby Experiences</h6>
+                        @foreach (var experience in nearbyExperiences.Take(2))
+                        {
+                            <div class="marker-item">
+                                <img src="@experience.Images.FirstOrDefault()" alt="@experience.Title" class="marker-image" />
+                                <div class="marker-details">
+                                    <strong>@experience.Title</strong>
+                                    <div class="marker-meta">
+                                        <span class="price">₹@experience.Price</span>
+                                        <span class="duration">@experience.Duration.Hours hours</span>
+                                    </div>
+                                    <div class="category">@experience.Category</div>
+                                </div>
+                                <button class="btn btn-sm btn-success">Book</button>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- Real-time Updates -->
+    @if (realtimeUpdates.Any())
+    {
+        <div class="realtime-updates">
+            <h6><i class="bi bi-broadcast"></i> Real-time Updates</h6>
+            @foreach (var update in realtimeUpdates.Take(3))
+            {
+                <div class="alert alert-info alert-dismissible fade show">
+                    <strong>@update.Title</strong>
+                    <p class="mb-1">@update.Message</p>
+                    <small>@update.Timestamp.ToString("HH:mm")</small>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private string currentLocation = "Shillong, Meghalaya";
+    private string currentWeather = "18°C Partly Cloudy";
+    private int nearbyGuides = 12;
+    private int activeAlerts = 3;
+    private double userLatitude = 25.5788;
+    private double userLongitude = 91.8933;
+
+    private bool showGuides = true;
+    private bool showExperiences = true;
+    private bool showVillages = false;
+    private bool showRoadTrips = false;
+    private bool showLivePanel = false;
+
+    private List<Guide> nearbyGuidesList = new();
+    private List<Experience> nearbyExperiences = new();
+    private List<LiveUpdate> liveSuggestions = new();
+    private List<LiveUpdate> realtimeUpdates = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadMapData();
+        await LoadLiveSuggestions();
+        await LoadRealtimeUpdates();
+    }
+
+    private async Task LoadMapData()
+    {
+        var dataService = new DataService();
+        nearbyGuidesList = await dataService.GetGuidesAsync();
+        nearbyExperiences = await dataService.GetExperiencesAsync();
+    }
+
+    private async Task LoadLiveSuggestions()
+    {
+        var dataService = new DataService();
+        var userLocation = new Location { Latitude = userLatitude, Longitude = userLongitude };
+        liveSuggestions = await dataService.GetLiveUpdatesAsync(userLocation);
+    }
+
+    private async Task LoadRealtimeUpdates()
+    {
+        realtimeUpdates = new List<LiveUpdate>
+        {
+            new LiveUpdate
+            {
+                Id = 1,
+                Title = "Weather Update",
+                Message = "Perfect visibility for photography at Laitlum Canyons right now!",
+                Timestamp = DateTime.Now.AddMinutes(-5),
+                Type = "Weather"
+            },
+            new LiveUpdate
+            {
+                Id = 2,
+                Title = "Guide Available",
+                Message = "Mary Lyngdoh is available for immediate booking near your location.",
+                Timestamp = DateTime.Now.AddMinutes(-2),
+                Type = "Guide"
+            }
+        };
+    }
+
+    private async Task ShowMyLocation()
+    {
+        // Simulate getting current location
+        await JSRuntime.InvokeVoidAsync("alert", $"Current Location: {userLatitude}, {userLongitude}");
+    }
+
+    private void ShowLiveUpdates()
+    {
+        showLivePanel = !showLivePanel;
+    }
+
+    private void ToggleGuides()
+    {
+        showGuides = !showGuides;
+    }
+
+    private void ToggleExperiences()
+    {
+        showExperiences = !showExperiences;
+    }
+
+    private void ToggleVillages()
+    {
+        showVillages = !showVillages;
+    }
+
+    private void ToggleRoadTrips()
+    {
+        showRoadTrips = !showRoadTrips;
+    }
+}

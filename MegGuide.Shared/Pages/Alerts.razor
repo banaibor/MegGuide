@@ -1,0 +1,366 @@
+@page "/alerts"
+@using MegGuide.Shared.Models
+@using MegGuide.Shared.Services
+@inject IDataService DataService
+@inject IJSRuntime JSRuntime
+
+<PageTitle>Live Alerts - MegGuide</PageTitle>
+
+<div class="alerts-container">
+    <!-- Header Section -->
+    <div class="alerts-header">
+        <h2><i class="bi bi-bell-fill"></i> Live Travel Alerts</h2>
+        <p class="lead">Stay updated with real-time travel conditions, events, and opportunities</p>
+    </div>
+
+    <!-- Alert Categories -->
+    <div class="alert-categories">
+        <button class="category-btn @(selectedCategory == "All" ? "active" : "")" @onclick='@(() => FilterByCategory("All"))'>
+            <i class="bi bi-grid-fill"></i> All Alerts
+        </button>
+        <button class="category-btn @(selectedCategory == "Weather" ? "active" : "")" @onclick='@(() => FilterByCategory("Weather"))'>
+            <i class="bi bi-cloud-sun"></i> Weather
+        </button>
+        <button class="category-btn @(selectedCategory == "Event" ? "active" : "")" @onclick='@(() => FilterByCategory("Event"))'>
+            <i class="bi bi-calendar-event"></i> Events
+        </button>
+        <button class="category-btn @(selectedCategory == "Road" ? "active" : "")" @onclick='@(() => FilterByCategory("Road"))'>
+            <i class="bi bi-sign-turn-right"></i> Roads
+        </button>
+        <button class="category-btn @(selectedCategory == "Experience" ? "active" : "")" @onclick='@(() => FilterByCategory("Experience"))'>
+            <i class="bi bi-star"></i> Experiences
+        </button>
+        <button class="category-btn @(selectedCategory == "Festival" ? "active" : "")" @onclick='@(() => FilterByCategory("Festival"))'>
+            <i class="bi bi-music-note-beamed"></i> Festivals
+        </button>
+    </div>
+
+    <!-- Priority Filter -->
+    <div class="priority-section">
+        <div class="row align-items-center">
+            <div class="col-md-6">
+                <div class="priority-filters">
+                    <span class="filter-label">Priority:</span>
+                    <button class="priority-btn @(selectedPriority == "All" ? "active" : "")" @onclick='@(() => FilterByPriority("All"))'>
+                        All
+                    </button>
+                    <button class="priority-btn high @(selectedPriority == "High" ? "active" : "")" @onclick='@(() => FilterByPriority("High"))'>
+                        High
+                    </button>
+                    <button class="priority-btn medium @(selectedPriority == "Medium" ? "active" : "")" @onclick='@(() => FilterByPriority("Medium"))'>
+                        Medium
+                    </button>
+                    <button class="priority-btn low @(selectedPriority == "Low" ? "active" : "")" @onclick='@(() => FilterByPriority("Low"))'>
+                        Low
+                    </button>
+                </div>
+            </div>
+            <div class="col-md-6 text-end">
+                <button class="btn btn-outline-primary btn-sm" @onclick="RefreshAlerts">
+                    <i class="bi bi-arrow-clockwise"></i> Refresh
+                </button>
+                <button class="btn btn-primary btn-sm ms-2" @onclick="EnableNotifications">
+                    <i class="bi bi-bell"></i> Enable Notifications
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Current Weather Widget -->
+    <div class="weather-widget">
+        <div class="row">
+            <div class="col-md-8">
+                <div class="current-weather">
+                    <div class="weather-main">
+                        <div class="weather-icon">
+                            <i class="bi bi-cloud-sun-fill"></i>
+                        </div>
+                        <div class="weather-info">
+                            <h4>@currentWeather.Temperature°C</h4>
+                            <p>@currentWeather.Condition</p>
+                            <small>@currentWeather.Location</small>
+                        </div>
+                    </div>
+                    <div class="weather-details">
+                        <div class="detail">
+                            <i class="bi bi-droplet"></i>
+                            <span>@currentWeather.Humidity% Humidity</span>
+                        </div>
+                        <div class="detail">
+                            <i class="bi bi-wind"></i>
+                            <span>@currentWeather.WindSpeed</span>
+                        </div>
+                        <div class="detail">
+                            <i class="bi bi-eye"></i>
+                            <span>@currentWeather.Visibility</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="travel-recommendation">
+                    <h6><i class="bi bi-lightbulb"></i> Travel Recommendation</h6>
+                    <p>@currentWeather.TravelRecommendation</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Alerts List -->
+    @if (isLoading)
+    {
+        <div class="loading-section">
+            <div class="spinner-border text-primary"></div>
+            <p>Loading latest alerts...</p>
+        </div>
+    }
+    else
+    {
+        <div class="alerts-list">
+            @foreach (var alert in filteredAlerts)
+            {
+                <div class="alert-card priority-@alert.Priority.ToLower() type-@alert.Type.ToLower()">
+                    <div class="alert-header">
+                        <div class="alert-icon">
+                            <i class="bi @GetAlertIcon(alert.Type)"></i>
+                        </div>
+                        <div class="alert-info">
+                            <h5 class="alert-title">@alert.Title</h5>
+                            <div class="alert-meta">
+                                <span class="alert-type">@alert.Type</span>
+                                <span class="alert-priority priority-@alert.Priority.ToLower()">@alert.Priority Priority</span>
+                                <span class="alert-time">@GetTimeAgo(alert.CreatedAt)</span>
+                            </div>
+                        </div>
+                        <div class="alert-actions">
+                            @if (!string.IsNullOrEmpty(alert.ActionUrl))
+                            {
+                                <button class="btn btn-primary btn-sm" @onclick="() => TakeAction(alert)">
+                                    <i class="bi bi-arrow-right"></i> View
+                                </button>
+                            }
+                            <button class="btn btn-outline-secondary btn-sm" @onclick="() => DismissAlert(alert.Id)">
+                                <i class="bi bi-x"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="alert-content">
+                        <p>@alert.Message</p>
+                        
+                        @if (alert.Location.Latitude != 0 && alert.Location.Longitude != 0)
+                        {
+                            <div class="alert-location">
+                                <i class="bi bi-geo-alt"></i>
+                                <span>@alert.Location.Address</span>
+                                <button class="btn btn-outline-primary btn-xs ms-2" @onclick="() => ViewOnMap(alert.Location)">
+                                    <i class="bi bi-map"></i> Map
+                                </button>
+                            </div>
+                        }
+
+                        <div class="alert-footer">
+                            <div class="expiry-info">
+                                @if (alert.ExpiresAt > DateTime.Now)
+                                {
+                                    <small class="text-muted">
+                                        <i class="bi bi-clock"></i> Expires @GetTimeUntil(alert.ExpiresAt)
+                                    </small>
+                                }
+                                else
+                                {
+                                    <small class="text-danger">
+                                        <i class="bi bi-exclamation-triangle"></i> Expired
+                                    </small>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+
+        @if (!filteredAlerts.Any())
+        {
+            <div class="no-alerts">
+                <i class="bi bi-bell-slash"></i>
+                <h4>No alerts found</h4>
+                <p>@(selectedCategory == "All" ? "All clear! No active alerts at the moment." : $"No {selectedCategory.ToLower()} alerts currently active.")</p>
+                <button class="btn btn-primary" @onclick="RefreshAlerts">
+                    <i class="bi bi-arrow-clockwise"></i> Refresh Alerts
+                </button>
+            </div>
+        }
+    }
+
+    <!-- Emergency Contacts -->
+    <div class="emergency-contacts">
+        <h5><i class="bi bi-telephone-fill"></i> Emergency Contacts</h5>
+        <div class="row">
+            <div class="col-md-3 col-6">
+                <div class="emergency-card">
+                    <i class="bi bi-shield-check"></i>
+                    <strong>Police</strong>
+                    <a href="tel:100">100</a>
+                </div>
+            </div>
+            <div class="col-md-3 col-6">
+                <div class="emergency-card">
+                    <i class="bi bi-hospital"></i>
+                    <strong>Medical</strong>
+                    <a href="tel:108">108</a>
+                </div>
+            </div>
+            <div class="col-md-3 col-6">
+                <div class="emergency-card">
+                    <i class="bi bi-truck"></i>
+                    <strong>Tourist Helpline</strong>
+                    <a href="tel:1363">1363</a>
+                </div>
+            </div>
+            <div class="col-md-3 col-6">
+                <div class="emergency-card">
+                    <i class="bi bi-info-circle"></i>
+                    <strong>Local Guide</strong>
+                    <a href="tel:+919876543210">+91-98765-43210</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<Alert> allAlerts = new();
+    private List<Alert> filteredAlerts = new();
+    private WeatherInfo currentWeather = new();
+    private bool isLoading = true;
+
+    private string selectedCategory = "All";
+    private string selectedPriority = "All";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAlerts();
+        await LoadWeather();
+    }
+
+    private async Task LoadAlerts()
+    {
+        isLoading = true;
+        StateHasChanged();
+
+        allAlerts = await DataService.GetActiveAlertsAsync();
+        filteredAlerts = allAlerts.OrderByDescending(a => a.CreatedAt).ToList();
+
+        isLoading = false;
+        StateHasChanged();
+    }
+
+    private async Task LoadWeather()
+    {
+        var userLocation = new Location { Latitude = 25.5788, Longitude = 91.8933 };
+        currentWeather = await DataService.GetWeatherInfoAsync(userLocation);
+    }
+
+    private string GetAlertIcon(string type)
+    {
+        return type switch
+        {
+            "Weather" => "bi-cloud-sun-fill",
+            "Event" => "bi-calendar-event-fill",
+            "Road" => "bi-sign-turn-right-fill",
+            "Experience" => "bi-star-fill",
+            "Festival" => "bi-music-note-beamed",
+            _ => "bi-info-circle-fill"
+        };
+    }
+
+    private string GetTimeAgo(DateTime dateTime)
+    {
+        var timeSpan = DateTime.Now - dateTime;
+        
+        if (timeSpan.TotalMinutes < 1)
+            return "Just now";
+        if (timeSpan.TotalMinutes < 60)
+            return $"{(int)timeSpan.TotalMinutes}m ago";
+        if (timeSpan.TotalHours < 24)
+            return $"{(int)timeSpan.TotalHours}h ago";
+        
+        return dateTime.ToString("MMM d");
+    }
+
+    private string GetTimeUntil(DateTime dateTime)
+    {
+        var timeSpan = dateTime - DateTime.Now;
+        
+        if (timeSpan.TotalMinutes < 60)
+            return $"in {(int)timeSpan.TotalMinutes}m";
+        if (timeSpan.TotalHours < 24)
+            return $"in {(int)timeSpan.TotalHours}h";
+        
+        return $"on {dateTime:MMM d}";
+    }
+
+    private async Task FilterByCategory(string category)
+    {
+        selectedCategory = category;
+        await FilterAlerts();
+    }
+
+    private async Task FilterByPriority(string priority)
+    {
+        selectedPriority = priority;
+        await FilterAlerts();
+    }
+
+    private async Task FilterAlerts()
+    {
+        await Task.Delay(100);
+
+        filteredAlerts = allAlerts.Where(alert =>
+        {
+            // Category filter
+            if (selectedCategory != "All" && alert.Type != selectedCategory)
+                return false;
+
+            // Priority filter
+            if (selectedPriority != "All" && alert.Priority != selectedPriority)
+                return false;
+
+            // Only show active alerts
+            return alert.IsActive && alert.ExpiresAt > DateTime.Now;
+        }).OrderByDescending(a => a.CreatedAt).ToList();
+
+        StateHasChanged();
+    }
+
+    private async Task RefreshAlerts()
+    {
+        await LoadAlerts();
+        await JSRuntime.InvokeVoidAsync("alert", "Alerts refreshed!");
+    }
+
+    private async Task EnableNotifications()
+    {
+        await JSRuntime.InvokeVoidAsync("alert", "Notification preferences updated!");
+    }
+
+    private async Task TakeAction(Alert alert)
+    {
+        if (!string.IsNullOrEmpty(alert.ActionUrl))
+        {
+            await JSRuntime.InvokeVoidAsync("alert", $"Navigating to: {alert.ActionUrl}");
+        }
+    }
+
+    private async Task DismissAlert(int alertId)
+    {
+        allAlerts = allAlerts.Where(a => a.Id != alertId).ToList();
+        await FilterAlerts();
+    }
+
+    private async Task ViewOnMap(Location location)
+    {
+        await JSRuntime.InvokeVoidAsync("alert", $"Opening map at: {location.Latitude}, {location.Longitude}");
+    }
+}

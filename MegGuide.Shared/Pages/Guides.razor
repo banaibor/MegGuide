@@ -1,0 +1,408 @@
+﻿@page "/guides"
+@using MegGuide.Shared.Models
+@using MegGuide.Shared.Services
+@inject IJSRuntime JSRuntime
+
+<PageTitle>Find Guides - MegGuide</PageTitle>
+
+<div class="guides-container">
+    <!-- Header Section -->
+    <div class="guides-header">
+        <h2><i class="bi bi-person-badge-fill"></i> Licensed Local Guides</h2>
+        <p class="lead">Connect with verified guides who know Meghalaya's hidden treasures</p>
+    </div>
+
+    <!-- Search and Filters -->
+    <div class="search-section">
+        <div class="row">
+            <div class="col-md-6 mb-3">
+                <div class="search-box">
+                    <i class="bi bi-search"></i>
+                    <input type="text" class="form-control" placeholder="Search guides by name, region, or specialty..." 
+                           @bind="searchTerm" @oninput="OnSearchChanged" />
+                </div>
+            </div>
+            <div class="col-md-6 mb-3">
+                <div class="filter-controls">
+                    <select class="form-select" @bind="selectedRegion" @bind:after="OnFilterChanged">
+                        <option value="">All Regions</option>
+                        <option value="East Khasi Hills">East Khasi Hills</option>
+                        <option value="West Khasi Hills">West Khasi Hills</option>
+                        <option value="West Garo Hills">West Garo Hills</option>
+                        <option value="Jaintia Hills">Jaintia Hills</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <div class="specialty-filters">
+            <span class="filter-label">Specialties:</span>
+            @foreach (var specialty in availableSpecialties)
+            {
+                <button class="btn btn-outline-primary btn-sm specialty-btn @(selectedSpecialties.Contains(specialty) ? "active" : "")"
+                        @onclick="() => ToggleSpecialty(specialty)">
+                    @specialty
+                </button>
+            }
+        </div>
+
+        <div class="sort-section">
+            <div class="row align-items-center">
+                <div class="col-md-6">
+                    <span class="results-count">@filteredGuides.Count guides found</span>
+                </div>
+                <div class="col-md-6 text-end">
+                    <select class="form-select form-select-sm d-inline-block w-auto" @bind="sortBy" @bind:after="OnSortChanged">
+                        <option value="rating">Sort by Rating</option>
+                        <option value="price">Sort by Price</option>
+                        <option value="reviews">Sort by Reviews</option>
+                        <option value="distance">Sort by Distance</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Guides Grid -->
+    @if (isLoading)
+    {
+        <div class="loading-section">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading guides...</span>
+            </div>
+            <p>Finding the best guides for you...</p>
+        </div>
+    }
+    else
+    {
+        <div class="guides-grid">
+            @foreach (var guide in filteredGuides)
+            {
+                <div class="guide-card">
+                    <div class="guide-header">
+                        <img src="@guide.ProfileImage" alt="@guide.Name" class="guide-avatar" />
+                        <div class="guide-status">
+                            @if (guide.IsVerified)
+                            {
+                                <span class="badge bg-success"><i class="bi bi-patch-check-fill"></i> Verified</span>
+                            }
+                            @if (guide.IsAvailable)
+                            {
+                                <span class="badge bg-primary">Available</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary">Busy</span>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="guide-info">
+                        <h4 class="guide-name">@guide.Name</h4>
+                        <div class="guide-location">
+                            <i class="bi bi-geo-alt"></i> @guide.Location.District
+                        </div>
+                        <div class="guide-rating">
+                            <div class="stars">
+                                @for (int i = 1; i <= 5; i++)
+                                {
+                                    <i class="bi @(i <= guide.Rating ? "bi-star-fill" : "bi-star") text-warning"></i>
+                                }
+                            </div>
+                            <span class="rating-text">@guide.Rating (@guide.ReviewCount reviews)</span>
+                        </div>
+                    </div>
+
+                    <div class="guide-bio">
+                        <p>@guide.Bio</p>
+                    </div>
+
+                    <div class="guide-specialties">
+                        @foreach (var specialty in guide.Specialties.Take(3))
+                        {
+                            <span class="specialty-tag">@specialty</span>
+                        }
+                    </div>
+
+                    <div class="guide-languages">
+                        <i class="bi bi-translate"></i>
+                        <span>@string.Join(", ", guide.Languages)</span>
+                    </div>
+
+                    <div class="guide-pricing">
+                        <div class="price-item">
+                            <span class="price-label">Hourly:</span>
+                            <span class="price-value">₹@guide.HourlyRate</span>
+                        </div>
+                        <div class="price-item">
+                            <span class="price-label">Daily:</span>
+                            <span class="price-value">₹@guide.DailyRate</span>
+                        </div>
+                    </div>
+
+                    <div class="guide-actions">
+                        <button class="btn btn-primary" @onclick="() => ViewGuideProfile(guide.Id)">
+                            <i class="bi bi-person"></i> View Profile
+                        </button>
+                        <button class="btn btn-success" @onclick="() => ContactGuide(guide.Id)" 
+                                disabled="@(!guide.IsAvailable)">
+                            <i class="bi bi-chat-dots"></i> Contact
+                        </button>
+                        <button class="btn btn-outline-primary" @onclick="() => BookGuide(guide.Id)">
+                            <i class="bi bi-calendar-plus"></i> Book
+                        </button>
+                    </div>
+
+                    @if (guide.LicenseNumber != null)
+                    {
+                        <div class="guide-license">
+                            <small class="text-muted">
+                                <i class="bi bi-award"></i> License: @guide.LicenseNumber
+                                <br>Certified by: @guide.CertificationBody
+                            </small>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    }
+
+    @if (!isLoading && !filteredGuides.Any())
+    {
+        <div class="no-results">
+            <i class="bi bi-search"></i>
+            <h4>No guides found</h4>
+            <p>Try adjusting your search criteria or filters</p>
+            <button class="btn btn-primary" @onclick="ClearFilters">Clear Filters</button>
+        </div>
+    }
+</div>
+
+<!-- Guide Profile Modal -->
+@if (selectedGuide != null)
+{
+    <div class="modal fade show d-block" style="background: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">@selectedGuide.Name</h5>
+                    <button type="button" class="btn-close" @onclick="CloseModal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <img src="@selectedGuide.ProfileImage" alt="@selectedGuide.Name" class="img-fluid rounded mb-3" />
+                            <div class="profile-stats">
+                                <div class="stat-item">
+                                    <strong>@selectedGuide.Rating</strong>
+                                    <span>Rating</span>
+                                </div>
+                                <div class="stat-item">
+                                    <strong>@selectedGuide.ReviewCount</strong>
+                                    <span>Reviews</span>
+                                </div>
+                                <div class="stat-item">
+                                    <strong>5+</strong>
+                                    <span>Years Experience</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-8">
+                            <h6>About</h6>
+                            <p>@selectedGuide.Bio</p>
+
+                            <h6>Specialties</h6>
+                            <div class="mb-3">
+                                @foreach (var specialty in selectedGuide.Specialties)
+                                {
+                                    <span class="badge bg-primary me-1">@specialty</span>
+                                }
+                            </div>
+
+                            <h6>Languages</h6>
+                            <p>@string.Join(", ", selectedGuide.Languages)</p>
+
+                            <h6>Contact Information</h6>
+                            <p><i class="bi bi-phone"></i> @selectedGuide.ContactPhone</p>
+                            <p><i class="bi bi-geo-alt"></i> @selectedGuide.Location.Address</p>
+
+                            <h6>Pricing</h6>
+                            <div class="pricing-details">
+                                <div class="price-row">
+                                    <span>Hourly Rate:</span>
+                                    <strong>₹@selectedGuide.HourlyRate</strong>
+                                </div>
+                                <div class="price-row">
+                                    <span>Daily Rate:</span>
+                                    <strong>₹@selectedGuide.DailyRate</strong>
+                                </div>
+                            </div>
+
+                            @if (selectedGuide.Photos.Any())
+                            {
+                                <h6>Gallery</h6>
+                                <div class="guide-gallery">
+                                    @foreach (var photo in selectedGuide.Photos)
+                                    {
+                                        <img src="@photo" alt="Guide photo" class="gallery-img" />
+                                    }
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" @onclick="CloseModal">Close</button>
+                    <button type="button" class="btn btn-success" @onclick="() => ContactGuide(selectedGuide.Id)">
+                        <i class="bi bi-chat-dots"></i> Contact Guide
+                    </button>
+                    <button type="button" class="btn btn-primary" @onclick="() => BookGuide(selectedGuide.Id)">
+                        <i class="bi bi-calendar-plus"></i> Book Now
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<Guide> allGuides = new();
+    private List<Guide> filteredGuides = new();
+    private Guide? selectedGuide;
+    private bool isLoading = true;
+
+    private string searchTerm = "";
+    private string selectedRegion = "";
+    private string sortBy = "rating";
+    private List<string> selectedSpecialties = new();
+
+    private List<string> availableSpecialties = new()
+    {
+        "Cave Exploration", "Trekking", "Photography", "Cultural Tours", 
+        "Wildlife", "Village Tourism", "Local Cuisine", "Spiritual Tours"
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadGuides();
+    }
+
+    private async Task LoadGuides()
+    {
+        isLoading = true;
+        StateHasChanged();
+
+        var dataService = new DataService();
+        allGuides = await dataService.GetGuidesAsync();
+        filteredGuides = allGuides.ToList();
+
+        isLoading = false;
+        StateHasChanged();
+    }
+
+    private async Task OnSearchChanged(ChangeEventArgs e)
+    {
+        searchTerm = e.Value?.ToString() ?? "";
+        await FilterGuides();
+    }
+
+    private async Task OnFilterChanged()
+    {
+        await FilterGuides();
+    }
+
+    private async Task OnSortChanged()
+    {
+        await FilterGuides();
+    }
+
+    private void ToggleSpecialty(string specialty)
+    {
+        if (selectedSpecialties.Contains(specialty))
+        {
+            selectedSpecialties.Remove(specialty);
+        }
+        else
+        {
+            selectedSpecialties.Add(specialty);
+        }
+        _ = FilterGuides();
+    }
+
+    private async Task FilterGuides()
+    {
+        await Task.Delay(100); // Simulate search delay
+
+        filteredGuides = allGuides.Where(guide =>
+        {
+            // Search term filter
+            if (!string.IsNullOrEmpty(searchTerm))
+            {
+                var searchLower = searchTerm.ToLower();
+                if (!guide.Name.ToLower().Contains(searchLower) &&
+                    !guide.Region.ToLower().Contains(searchLower) &&
+                    !guide.Specialties.Any(s => s.ToLower().Contains(searchLower)))
+                {
+                    return false;
+                }
+            }
+
+            // Region filter
+            if (!string.IsNullOrEmpty(selectedRegion) && guide.Region != selectedRegion)
+            {
+                return false;
+            }
+
+            // Specialty filter
+            if (selectedSpecialties.Any() && !selectedSpecialties.Any(s => guide.Specialties.Contains(s)))
+            {
+                return false;
+            }
+
+            return true;
+        }).ToList();
+
+        // Sort guides
+        filteredGuides = sortBy switch
+        {
+            "rating" => filteredGuides.OrderByDescending(g => g.Rating).ToList(),
+            "price" => filteredGuides.OrderBy(g => g.HourlyRate).ToList(),
+            "reviews" => filteredGuides.OrderByDescending(g => g.ReviewCount).ToList(),
+            "distance" => filteredGuides.OrderBy(g => Random.Shared.NextDouble()).ToList(), // Simulate distance
+            _ => filteredGuides
+        };
+
+        StateHasChanged();
+    }
+
+    private void ClearFilters()
+    {
+        searchTerm = "";
+        selectedRegion = "";
+        selectedSpecialties.Clear();
+        filteredGuides = allGuides.ToList();
+        StateHasChanged();
+    }
+
+    private void ViewGuideProfile(int guideId)
+    {
+        selectedGuide = allGuides.FirstOrDefault(g => g.Id == guideId);
+        StateHasChanged();
+    }
+
+    private void CloseModal()
+    {
+        selectedGuide = null;
+        StateHasChanged();
+    }
+
+    private async Task ContactGuide(int guideId)
+    {
+        await JSRuntime.InvokeVoidAsync("alert", $"Opening chat with guide {guideId}");
+    }
+
+    private async Task BookGuide(int guideId)
+    {
+        await JSRuntime.InvokeVoidAsync("alert", $"Redirecting to booking form for guide {guideId}");
+    }
+}

@@ -1,0 +1,478 @@
+﻿@page "/villages"
+@using MegGuide.Shared.Models
+@using MegGuide.Shared.Services
+@inject IDataService DataService
+@inject IJSRuntime JSRuntime
+
+<PageTitle>Villages - MegGuide</PageTitle>
+
+<div class="villages-container">
+    <!-- Header Section -->
+    <div class="villages-header">
+        <h2><i class="bi bi-tree-fill"></i> Authentic Villages</h2>
+        <p class="lead">Discover traditional villages and connect with local communities</p>
+    </div>
+
+    <!-- Cultural Highlights -->
+    <div class="cultural-highlights">
+        <div class="row">
+            <div class="col-md-3 col-6">
+                <div class="highlight-card">
+                    <i class="bi bi-house-heart-fill"></i>
+                    <h6>Homestays</h6>
+                    <span>@villages.Count(v => v.HasHomestay) Available</span>
+                </div>
+            </div>
+            <div class="col-md-3 col-6">
+                <div class="highlight-card">
+                    <i class="bi bi-cup-hot-fill"></i>
+                    <h6>Local Cuisine</h6>
+                    <span>@villages.Count(v => v.HasLocalCuisine) Villages</span>
+                </div>
+            </div>
+            <div class="col-md-3 col-6">
+                <div class="highlight-card">
+                    <i class="bi bi-music-note-beamed"></i>
+                    <h6>Festivals</h6>
+                    <span>Year Round</span>
+                </div>
+            </div>
+            <div class="col-md-3 col-6">
+                <div class="highlight-card">
+                    <i class="bi bi-people-fill"></i>
+                    <h6>Communities</h6>
+                    <span>3 Cultures</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Search and Filters -->
+    <div class="search-section">
+        <div class="row">
+            <div class="col-md-8 mb-3">
+                <div class="search-box">
+                    <i class="bi bi-search"></i>
+                    <input type="text" class="form-control" placeholder="Search villages by name or culture..."
+                           @bind="searchTerm" @oninput="OnSearchChanged" />
+                </div>
+            </div>
+            <div class="col-md-4 mb-3">
+                <select class="form-select" @bind="selectedCulture" @bind:after="OnFilterChanged">
+                    <option value="">All Cultures</option>
+                    <option value="Khasi">Khasi</option>
+                    <option value="Garo">Garo</option>
+                    <option value="Jaintia">Jaintia</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="filter-options">
+            <div class="form-check form-check-inline">
+                <input class="form-check-input" type="checkbox" id="homestayFilter" 
+                       @bind="homestayFilter" @bind:after="OnFilterChanged">
+                <label class="form-check-label" for="homestayFilter">
+                    <i class="bi bi-house-heart"></i> Has Homestay
+                </label>
+            </div>
+            <div class="form-check form-check-inline">
+                <input class="form-check-input" type="checkbox" id="cuisineFilter" 
+                       @bind="cuisineFilter" @bind:after="OnFilterChanged">
+                <label class="form-check-label" for="cuisineFilter">
+                    <i class="bi bi-cup-hot"></i> Local Cuisine
+                </label>
+            </div>
+            <div class="form-check form-check-inline">
+                <input class="form-check-input" type="checkbox" id="festivalsFilter" 
+                       @bind="festivalsFilter" @bind:after="OnFilterChanged">
+                <label class="form-check-label" for="festivalsFilter">
+                    <i class="bi bi-calendar-event"></i> Active Festivals
+                </label>
+            </div>
+        </div>
+    </div>
+
+    <!-- Villages Grid -->
+    @if (isLoading)
+    {
+        <div class="loading-section">
+            <div class="spinner-border text-primary"></div>
+            <p>Loading authentic villages...</p>
+        </div>
+    }
+    else
+    {
+        <div class="villages-grid">
+            @foreach (var village in filteredVillages)
+            {
+                <div class="village-card">
+                    <div class="village-image">
+                        <img src="@(village.Images.FirstOrDefault() ?? "default-village.jpg")" alt="@village.Name" />
+                        <div class="village-overlay">
+                            <span class="culture-badge">@village.Culture Culture</span>
+                        </div>
+                        <div class="features-overlay">
+                            @if (village.HasHomestay)
+                            {
+                                <span class="feature-icon" title="Homestay Available">
+                                    <i class="bi bi-house-heart-fill"></i>
+                                </span>
+                            }
+                            @if (village.HasLocalCuisine)
+                            {
+                                <span class="feature-icon" title="Local Cuisine">
+                                    <i class="bi bi-cup-hot-fill"></i>
+                                </span>
+                            }
+                            @if (!string.IsNullOrEmpty(village.PopularFestivals))
+                            {
+                                <span class="feature-icon" title="Festivals">
+                                    <i class="bi bi-calendar-event-fill"></i>
+                                </span>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="village-content">
+                        <h4 class="village-name">@village.Name</h4>
+                        <p class="village-description">@village.Description</p>
+
+                        <div class="village-location">
+                            <i class="bi bi-geo-alt"></i>
+                            <span>@village.Location.Address</span>
+                        </div>
+
+                        <div class="attractions-section">
+                            <h6>Key Attractions:</h6>
+                            <div class="attractions-list">
+                                @foreach (var attraction in village.Attractions.Take(3))
+                                {
+                                    <span class="attraction-tag">
+                                        <i class="bi bi-star-fill"></i> @attraction
+                                    </span>
+                                }
+                                @if (village.Attractions.Count > 3)
+                                {
+                                    <span class="more-attractions">+@(village.Attractions.Count - 3) more</span>
+                                }
+                            </div>
+                        </div>
+
+                        @if (!string.IsNullOrEmpty(village.PopularFestivals))
+                        {
+                            <div class="festivals-section">
+                                <h6>Popular Festivals:</h6>
+                                <p class="festival-text">@village.PopularFestivals</p>
+                            </div>
+                        }
+
+                        <div class="contact-section">
+                            <div class="contact-person">
+                                <i class="bi bi-person-circle"></i>
+                                <div>
+                                    <strong>@village.ContactPerson</strong>
+                                    <div class="contact-phone">
+                                        <i class="bi bi-telephone"></i> @village.ContactPhone
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="village-services">
+                            <div class="service-row">
+                                <div class="service-item">
+                                    <i class="bi @(village.HasHomestay ? "bi-check-circle-fill text-success" : "bi-x-circle text-muted")"></i>
+                                    <span>Homestay</span>
+                                </div>
+                                <div class="service-item">
+                                    <i class="bi @(village.HasLocalCuisine ? "bi-check-circle-fill text-success" : "bi-x-circle text-muted")"></i>
+                                    <span>Local Food</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="village-actions">
+                            <button class="btn btn-primary btn-sm" @onclick="() => ExploreVillage(village.Id)">
+                                <i class="bi bi-eye"></i> Explore
+                            </button>
+                            <button class="btn btn-success btn-sm" @onclick="() => ContactVillage(village.Id)">
+                                <i class="bi bi-chat-dots"></i> Contact
+                            </button>
+                            <button class="btn btn-outline-primary btn-sm" @onclick="() => ViewOnMap(village.Id)">
+                                <i class="bi bi-map"></i> Map
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+
+    @if (!isLoading && !filteredVillages.Any())
+    {
+        <div class="no-results">
+            <i class="bi bi-tree"></i>
+            <h4>No villages found</h4>
+            <p>Try adjusting your search criteria or filters</p>
+            <button class="btn btn-primary" @onclick="ClearFilters">Clear Filters</button>
+        </div>
+    }
+</div>
+
+<!-- Village Details Modal -->
+@if (selectedVillage != null)
+{
+    <div class="modal fade show d-block" style="background: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-xl">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">@selectedVillage.Name Village</h5>
+                    <button type="button" class="btn-close" @onclick="CloseModal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-8">
+                            @if (selectedVillage.Images.Any())
+                            {
+                                <div class="village-gallery">
+                                    <img src="@selectedVillage.Images.First()" alt="@selectedVillage.Name" 
+                                         class="main-image img-fluid rounded mb-3" />
+                                    <div class="thumbnail-row">
+                                        @foreach (var image in selectedVillage.Images.Skip(1).Take(3))
+                                        {
+                                            <img src="@image" alt="Gallery" class="thumbnail" />
+                                        }
+                                    </div>
+                                </div>
+                            }
+
+                            <div class="village-story">
+                                <h6>About @selectedVillage.Name</h6>
+                                <p>@selectedVillage.Description</p>
+
+                                <h6>Cultural Heritage</h6>
+                                <p>This village represents the rich @selectedVillage.Culture culture of Meghalaya, preserving traditional ways of life and customs that have been passed down through generations.</p>
+
+                                <h6>Attractions & Activities</h6>
+                                <div class="attractions-detailed">
+                                    @foreach (var attraction in selectedVillage.Attractions)
+                                    {
+                                        <div class="attraction-item">
+                                            <i class="bi bi-star-fill text-warning"></i>
+                                            <span>@attraction</span>
+                                        </div>
+                                    }
+                                </div>
+
+                                @if (selectedVillage.Experiences.Any())
+                                {
+                                    <h6>Available Experiences</h6>
+                                    <div class="village-experiences">
+                                        @foreach (var experience in selectedVillage.Experiences)
+                                        {
+                                            <div class="experience-preview">
+                                                <strong>@experience.Title</strong>
+                                                <p>@experience.Description</p>
+                                                <div class="experience-meta">
+                                                    <span>Duration: @experience.Duration.Hours hours</span>
+                                                    <span>Price: ₹@experience.Price</span>
+                                                </div>
+                                            </div>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="village-info-panel">
+                                <h6>Village Information</h6>
+                                <div class="info-item">
+                                    <strong>Culture:</strong> @selectedVillage.Culture
+                                </div>
+                                <div class="info-item">
+                                    <strong>Location:</strong> @selectedVillage.Location.Address
+                                </div>
+                                @if (!string.IsNullOrEmpty(selectedVillage.PopularFestivals))
+                                {
+                                    <div class="info-item">
+                                        <strong>Festivals:</strong> @selectedVillage.PopularFestivals
+                                    </div>
+                                }
+
+                                <h6 class="mt-4">Contact Information</h6>
+                                <div class="contact-card">
+                                    <div class="contact-header">
+                                        <i class="bi bi-person-circle"></i>
+                                        <strong>@selectedVillage.ContactPerson</strong>
+                                    </div>
+                                    <div class="contact-phone">
+                                        <i class="bi bi-telephone"></i>
+                                        <a href="tel:@selectedVillage.ContactPhone">@selectedVillage.ContactPhone</a>
+                                    </div>
+                                </div>
+
+                                <h6 class="mt-4">Services Available</h6>
+                                <div class="services-list">
+                                    <div class="service-detail">
+                                        <i class="bi @(selectedVillage.HasHomestay ? "bi-check-circle-fill text-success" : "bi-x-circle text-muted")"></i>
+                                        <div>
+                                            <strong>Homestay Accommodation</strong>
+                                            <small>@(selectedVillage.HasHomestay ? "Available with local families" : "Not available")</small>
+                                        </div>
+                                    </div>
+                                    <div class="service-detail">
+                                        <i class="bi @(selectedVillage.HasLocalCuisine ? "bi-check-circle-fill text-success" : "bi-x-circle text-muted")"></i>
+                                        <div>
+                                            <strong>Local Cuisine</strong>
+                                            <small>@(selectedVillage.HasLocalCuisine ? "Traditional meals available" : "Limited food options")</small>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="visit-tips">
+                                    <h6>Visit Tips</h6>
+                                    <ul>
+                                        <li>Respect local customs and traditions</li>
+                                        <li>Ask permission before photographing people</li>
+                                        <li>Support local artisans and buy authentic crafts</li>
+                                        <li>Learn a few words in the local language</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" @onclick="CloseModal">Close</button>
+                    <button type="button" class="btn btn-success" @onclick="() => ContactVillage(selectedVillage.Id)">
+                        <i class="bi bi-chat-dots"></i> Contact Village
+                    </button>
+                    <button type="button" class="btn btn-primary" @onclick="() => PlanVisit(selectedVillage.Id)">
+                        <i class="bi bi-calendar-plus"></i> Plan Visit
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<Village> villages = new();
+    private List<Village> filteredVillages = new();
+    private Village? selectedVillage;
+    private bool isLoading = true;
+
+    private string searchTerm = "";
+    private string selectedCulture = "";
+    private bool homestayFilter = false;
+    private bool cuisineFilter = false;
+    private bool festivalsFilter = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadVillages();
+    }
+
+    private async Task LoadVillages()
+    {
+        isLoading = true;
+        StateHasChanged();
+
+        villages = await DataService.GetVillagesAsync();
+        filteredVillages = villages.ToList();
+
+        isLoading = false;
+        StateHasChanged();
+    }
+
+    private async Task OnSearchChanged(ChangeEventArgs e)
+    {
+        searchTerm = e.Value?.ToString() ?? "";
+        await FilterVillages();
+    }
+
+    private async Task OnFilterChanged()
+    {
+        await FilterVillages();
+    }
+
+    private async Task FilterVillages()
+    {
+        await Task.Delay(100);
+
+        filteredVillages = villages.Where(village =>
+        {
+            // Search filter
+            if (!string.IsNullOrEmpty(searchTerm))
+            {
+                var searchLower = searchTerm.ToLower();
+                if (!village.Name.ToLower().Contains(searchLower) &&
+                    !village.Culture.ToLower().Contains(searchLower) &&
+                    !village.Description.ToLower().Contains(searchLower))
+                    return false;
+            }
+
+            // Culture filter
+            if (!string.IsNullOrEmpty(selectedCulture) && village.Culture != selectedCulture)
+                return false;
+
+            // Homestay filter
+            if (homestayFilter && !village.HasHomestay)
+                return false;
+
+            // Cuisine filter
+            if (cuisineFilter && !village.HasLocalCuisine)
+                return false;
+
+            // Festivals filter
+            if (festivalsFilter && string.IsNullOrEmpty(village.PopularFestivals))
+                return false;
+
+            return true;
+        }).ToList();
+
+        StateHasChanged();
+    }
+
+    private void ClearFilters()
+    {
+        searchTerm = "";
+        selectedCulture = "";
+        homestayFilter = false;
+        cuisineFilter = false;
+        festivalsFilter = false;
+        filteredVillages = villages.ToList();
+        StateHasChanged();
+    }
+
+    private void ExploreVillage(int villageId)
+    {
+        selectedVillage = villages.FirstOrDefault(v => v.Id == villageId);
+        StateHasChanged();
+    }
+
+    private void CloseModal()
+    {
+        selectedVillage = null;
+        StateHasChanged();
+    }
+
+    private async Task ContactVillage(int villageId)
+    {
+        var village = villages.FirstOrDefault(v => v.Id == villageId);
+        if (village != null)
+        {
+            await JSRuntime.InvokeVoidAsync("alert", $"Contacting {village.ContactPerson} at {village.ContactPhone}");
+        }
+    }
+
+    private async Task ViewOnMap(int villageId)
+    {
+        await JSRuntime.InvokeVoidAsync("alert", $"Opening map view for village {villageId}");
+    }
+
+    private async Task PlanVisit(int villageId)
+    {
+        await JSRuntime.InvokeVoidAsync("alert", $"Planning visit to village {villageId}");
+    }
+}
